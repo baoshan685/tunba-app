@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "entry_desc",
+      "value": "Home Items Management System"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "Home Items Management System Entry"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "Home Items"
+    },
+    {
+      "name": "permission_internet_reason",
+      "value": "App needs network connection to sync data"
+    },
+    {
+      "name": "permission_network_reason",
+      "value": "App needs network status information to provide better user experience"
+    }
+  ]
+}

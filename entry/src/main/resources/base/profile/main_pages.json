@@ -1,0 +1,13 @@
+{
+  "src": [
+    "pages/Index",
+    "pages/AddItem",
+    "pages/EditItem",
+    "pages/ItemDetail",
+    "pages/ItemList",
+    "pages/Login",
+    "pages/Register",
+    "pages/Statistics",
+    "pages/Profile"
+  ]
+}

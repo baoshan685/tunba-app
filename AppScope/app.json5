@@ -1,0 +1,13 @@
+{
+  "app": {
+    "bundleName": "com.example.homeitems",
+    "vendor": "example",
+    "versionCode": 1000000,
+    "versionName": "1.0.0",
+    "icon": "$media:startIcon",
+    "label": "$string:app_name",
+    "targetAPIVersion": 12,
+    "minAPIVersion": 9,
+    "apiReleaseType": "Release1"
+  }
+}
