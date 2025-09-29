@@ -1,0 +1,63 @@
+{
+  "testType": "OpenHarmony用户信息显示完整流程测试",
+  "timestamp": "2025-09-25T08:08:52.727Z",
+  "summary": {
+    "total": 7,
+    "passed": 6,
+    "failed": 1,
+    "warnings": 0,
+    "successRate": "85.71%"
+  },
+  "results": [
+    {
+      "testName": "登录API调用和响应验证",
+      "status": "PASSED",
+      "details": "成功获取用户信息和Token，用户ID: 1",
+      "timestamp": "2025-09-25T08:08:52.221Z",
+      "duration": 104
+    },
+    {
+      "testName": "Token存储和传递机制",
+      "status": "PASSED",
+      "details": "Token和用户信息存储成功，用户ID: 1",
+      "timestamp": "2025-09-25T08:08:52.222Z",
+      "duration": 105
+    },
+    {
+      "testName": "用户信息API调用和数据解析",
+      "status": "PASSED",
+      "details": "成功获取用户信息，用户名: testuser",
+      "timestamp": "2025-09-25T08:08:52.322Z",
+      "duration": 205
+    },
+    {
+      "testName": "会话恢复机制",
+      "status": "FAILED",
+      "details": "无法从存储恢复会话数据",
+      "timestamp": "2025-09-25T08:08:52.323Z",
+      "duration": 206
+    },
+    {
+      "testName": "错误处理机制",
+      "status": "PASSED",
+      "details": "各种错误情况处理正常",
+      "timestamp": "2025-09-25T08:08:52.524Z",
+      "duration": 407
+    },
+    {
+      "testName": "数据一致性验证",
+      "status": "PASSED",
+      "details": "数据在各层之间保持一致，用户ID: 999",
+      "timestamp": "2025-09-25T08:08:52.524Z",
+      "duration": 407
+    },
+    {
+      "testName": "完整用户信息显示流程",
+      "status": "PASSED",
+      "details": "用户 \"testuser\" 的信息已准备好用于UI显示",
+      "timestamp": "2025-09-25T08:08:52.727Z",
+      "duration": 610
+    }
+  ],
+  "recommendations": []
+}

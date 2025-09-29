@@ -3,7 +3,8 @@ export enum ItemStatus {
   NORMAL = 'normal',
   EXPIRING_SOON = 'expiring_soon',
   EXPIRED = 'expired',
-  USED_UP = 'used_up'
+  USED_UP = 'used_up',
+  EXPIRING = 'expiring'
 }
 
 // 物品接口
@@ -11,25 +12,38 @@ export interface Item {
   id: string;
   name: string;
   category: string;
-  quantity: number;
+  quantity: number | string;
   unit: string;
   location: string;
   brand?: string;
+  price?: number | string;
   purchaseDate: string;
   expiryDate?: string;
   notes?: string;
   image?: string;
-  status: ItemStatus;
+  images?: string[];
+  status: ItemStatus | string;
   createdAt: string;
   updatedAt: string;
   userId: string;
+  barcode?: string;
+  tags?: string[];
+  consumptionRate?: ConsumptionRate;
+  autoConsumption?: AutoConsumption;
+  usageHistory?: UsageRecord[];
+  aiRecognition?: Record<string, Object>;
+  isRestocked?: boolean;
+  isProcessed?: boolean;
 }
 
 // 用户接口
 export interface User {
-  id: string;
+  id: number;
   username: string;
   email: string;
+  avatar?: string;
+  isActive?: boolean;
+  lastLoginAt?: string;
   role: 'user' | 'admin';
   createdAt: string;
   updatedAt: string;
@@ -54,6 +68,27 @@ export interface UsageRecord {
   usedAt: string;
 }
 
+// 消耗率接口
+export interface ConsumptionRate {
+  unit: string;
+  period: number;
+  quantity: number;
+}
+
+// 自动消耗接口
+export interface AutoConsumption {
+  enabled: boolean;
+  lastProcessedAt?: string;
+}
+
+// 分页接口
+export interface Pagination {
+  current: number;
+  total: number;
+  count: number;
+  totalItems: number;
+}
+
 // API响应接口
 export interface ApiResponse<T> {
   success: boolean;
@@ -64,14 +99,12 @@ export interface ApiResponse<T> {
 // 物品列表响应接口
 export interface ItemsResponse {
   items: Item[];
-  total: number;
-  page: number;
-  limit: number;
+  pagination: Pagination;
 }
 
 // 登录请求接口
 export interface LoginRequest {
-  username: string;
+  email: string;
   password: string;
 }
 

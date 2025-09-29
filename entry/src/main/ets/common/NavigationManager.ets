@@ -1,0 +1,260 @@
+/**
+ * 全局导航状态管理
+ * 统一管理TabBar状态和页面路由
+ */
+
+import router from '@ohos.router';
+import { eventBus } from './EventBus';
+import { IconConstants } from './IconConstants';
+
+export interface TabInfo {
+  icon: Resource;
+  activeIcon: Resource;
+  label: string;
+  route: string;
+}
+
+export interface TabChangeData {
+  index: number;
+}
+
+export interface RefreshPageData {
+  route: string;
+  index: number;
+}
+
+export class NavigationManager {
+  private static instance: NavigationManager;
+  private currentIndex: number = 0;
+  private isNavigating: boolean = false;
+  private currentPageContext: string = ''; // 当前页面上下文
+  private tabItems: TabInfo[] = [
+    {
+      icon: IconConstants.TAB_HOME,
+      activeIcon: IconConstants.TAB_HOME_ACTIVE,
+      label: '首页',
+      route: 'pages/Index'
+    },
+    {
+      icon: IconConstants.TAB_LIST,
+      activeIcon: IconConstants.TAB_LIST_ACTIVE,
+      label: '物品',
+      route: 'pages/ItemList'
+    },
+    {
+      icon: IconConstants.TAB_ADD,
+      activeIcon: IconConstants.TAB_ADD_ACTIVE,
+      label: '添加',
+      route: 'pages/AddItem'
+    },
+    {
+      icon: IconConstants.TAB_CHART,
+      activeIcon: IconConstants.TAB_CHART_ACTIVE,
+      label: '统计',
+      route: 'pages/Statistics'
+    },
+    {
+      icon: IconConstants.TAB_PROFILE,
+      activeIcon: IconConstants.TAB_PROFILE_ACTIVE,
+      label: '我的',
+      route: 'pages/Profile'
+    }
+  ];
+
+  private constructor() {
+    // 初始化时尝试从路由获取当前状态
+    this.updateCurrentIndexFromRoute();
+  }
+
+  static getInstance(): NavigationManager {
+    if (!NavigationManager.instance) {
+      NavigationManager.instance = new NavigationManager();
+    }
+    return NavigationManager.instance;
+  }
+
+  /**
+   * 获取当前Tab索引
+   */
+  getCurrentIndex(): number {
+    return this.currentIndex;
+  }
+
+  /**
+   * 设置当前Tab索引
+   */
+  setCurrentIndex(index: number): void {
+    if (index >= 0 && index < this.tabItems.length && index !== this.currentIndex) {
+      this.currentIndex = index;
+      console.log('NavigationManager: Tab索引已更新为:', index);
+      // 发送状态变更事件
+      const eventData: TabChangeData = { index };
+      eventBus.emit('tabIndexChanged', eventData);
+    }
+  }
+
+  /**
+   * 导航到指定页面
+   */
+  async navigateToTab(index: number): Promise<boolean> {
+    if (this.isNavigating) {
+      console.log('NavigationManager: 正在导航中，忽略重复请求');
+      return false;
+    }
+
+    if (index < 0 || index >= this.tabItems.length) {
+      console.error('NavigationManager: 无效的Tab索引:', index);
+      return false;
+    }
+
+    // 如果已经在当前页面，只触发刷新
+    if (index === this.currentIndex) {
+      console.log('NavigationManager: 已经在当前页面，触发刷新');
+      this.refreshCurrentPage();
+      return true;
+    }
+
+    this.isNavigating = true;
+    const targetRoute = this.tabItems[index].route;
+
+    try {
+      console.log('NavigationManager: 导航到:', targetRoute);
+
+      // 使用pushUrl进行导航
+      await router.pushUrl({
+        url: targetRoute
+      });
+
+      // 导航成功后更新状态
+      this.setCurrentIndex(index);
+      this.setCurrentPageContext(targetRoute);
+      console.log('NavigationManager: 导航成功，索引:', index);
+      return true;
+
+    } catch (error) {
+      console.error('NavigationManager: 导航失败:', error);
+      return false;
+    } finally {
+      this.isNavigating = false;
+    }
+  }
+
+  /**
+   * 刷新当前页面
+   */
+  private refreshCurrentPage(): void {
+    const currentTab = this.tabItems[this.currentIndex];
+    console.log('NavigationManager: 刷新当前页面:', currentTab.label);
+
+    // 发送页面刷新事件
+    if (this.currentIndex === 0) {
+      eventBus.emit('refreshHome');
+    }
+
+    // 可以根据不同页面发送不同的刷新事件
+    const refreshData: RefreshPageData = {
+      route: currentTab.route,
+      index: this.currentIndex
+    };
+    eventBus.emit('refreshPage', refreshData);
+  }
+
+  /**
+   * 根据路由更新当前索引
+   */
+  updateCurrentIndexFromRoute(): void {
+    try {
+      // 使用简单的路由匹配策略，避免使用可能不稳定的API
+      const currentUrl = this.getCurrentUrl();
+      console.log('NavigationManager: 当前URL:', currentUrl);
+
+      // 根据URL匹配对应的Tab
+      for (let i = 0; i < this.tabItems.length; i++) {
+        const routeName = this.tabItems[i].route.replace('pages/', '');
+        if (currentUrl.includes(routeName)) {
+          this.setCurrentIndex(i);
+          return;
+        }
+      }
+
+      // 如果无法从URL获取，尝试从页面上下文获取
+      if (this.currentPageContext) {
+        for (let i = 0; i < this.tabItems.length; i++) {
+          if (this.currentPageContext.includes(this.tabItems[i].route)) {
+            this.setCurrentIndex(i);
+            return;
+          }
+        }
+      }
+
+      // 默认选中首页
+      this.setCurrentIndex(0);
+    } catch (error) {
+      console.error('NavigationManager: 获取路由状态失败:', error);
+      // 默认选中首页
+      this.setCurrentIndex(0);
+    }
+  }
+
+  /**
+   * 设置当前页面上下文
+   */
+  setCurrentPageContext(context: string): void {
+    this.currentPageContext = context;
+    console.log('NavigationManager: 设置页面上下文:', context);
+    this.updateCurrentIndexFromRoute();
+  }
+
+  /**
+   * 获取当前URL的简化方法
+   */
+  private getCurrentUrl(): string {
+    try {
+      // 使用router.getState()获取当前路由状态
+      const routerState = router.getState();
+      console.log('NavigationManager: Router state:', JSON.stringify(routerState));
+
+      // 从routerState中提取当前页面名称
+      if (routerState && routerState.path) {
+        return routerState.path;
+      } else if (routerState && routerState.name) {
+        return routerState.name;
+      }
+
+      // 如果无法获取，尝试从当前页面推断
+      return this.getCurrentPageFromContext();
+    } catch (error) {
+      console.error('NavigationManager: 获取路由状态失败:', error);
+      return '';
+    }
+  }
+
+  /**
+   * 从当前上下文推断页面名称
+   */
+  private getCurrentPageFromContext(): string {
+    // 这是一个备用方法，通过当前页面状态推断页面名称
+    // 在实际应用中，可以通过页面堆栈或其他方式获取
+    return '';
+  }
+
+  /**
+   * 获取Tab信息列表
+   */
+  getTabItems(): TabInfo[] {
+    return this.tabItems;
+  }
+
+  /**
+   * 获取指定索引的Tab信息
+   */
+  getTabInfo(index: number): TabInfo | null {
+    if (index >= 0 && index < this.tabItems.length) {
+      return this.tabItems[index];
+    }
+    return null;
+  }
+}
+
+// 导出单例实例
+export const navigationManager = NavigationManager.getInstance();

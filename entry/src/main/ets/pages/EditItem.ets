@@ -1,7 +1,10 @@
 import router from '@ohos.router';
 import { itemStore } from '../store/ItemStore';
 import { ITEM_CATEGORIES, ITEM_UNITS, COMMON_LOCATIONS } from '../utils/Constants';
-import { Item } from '../models/ItemModel';
+import { Item, ConsumptionRate, AutoConsumption } from '../models/ItemModel';
+import { createAuthStore, AuthStore } from '../store/AuthStore';
+import { StorageService } from '../services/StorageService';
+import { Context } from '@kit.AbilityKit';
 
 interface RouterParams {
   itemId: string;
@@ -29,9 +32,14 @@ interface UpdateItemData {
   unit: string;
   location: string;
   brand?: string;
+  price?: number | string;
   purchaseDate: string;
   expiryDate?: string;
   notes?: string;
+  consumptionRate?: ConsumptionRate;
+  autoConsumption?: AutoConsumption;
+  barcode?: string;
+  tags?: string[];
 }
 
 @Entry
@@ -42,7 +50,28 @@ struct EditItem {
   @State saving: boolean = false;
   @State errors: EditItemErrors = {};
 
+  // 消耗速度相关状态
+  @State consumptionQuantity: string = '';
+  @State consumptionUnit: string = '';
+  @State consumptionPeriod: string = '';
+
+  // 自动消耗状态
+  @State autoConsumptionEnabled: boolean = false;
+
+  // 条码和标签
+  @State barcode: string = '';
+  @State tagsInput: string = '';
+
+  // 服务实例
+  private context: Context = getContext(this);
+  private storageService: StorageService | null = null;
+  private authStore: AuthStore | null = null;
+
   aboutToAppear() {
+    // 初始化服务和认证检查
+    this.initializeServices();
+    this.checkAuthentication();
+
     this.loadItem();
   }
 
@@ -130,6 +159,11 @@ struct EditItem {
                 this.item!.brand = value;
               });
 
+              // 价格
+              this.FormField('价格', '请输入价格（可选）', this.item!.price?.toString() || '', (value: string) => {
+                this.item!.price = value;
+              });
+
               // 分类选择
               this.FormSelect('分类 *', this.item!.category, ITEM_CATEGORIES, (value: string) => {
                 this.item!.category = value;
@@ -153,8 +187,9 @@ struct EditItem {
                       .width(32)
                       .height(32)
                       .onClick(() => {
-                        if (this.item!.quantity > 1) {
-                          this.item!.quantity--;
+                        const quantity = typeof this.item!.quantity === 'string' ? parseFloat(this.item!.quantity) : this.item!.quantity;
+                        if (quantity > 1) {
+                          this.item!.quantity = quantity - 1;
                         }
                       });
 
@@ -179,7 +214,8 @@ struct EditItem {
                       .width(32)
                       .height(32)
                       .onClick(() => {
-                        this.item!.quantity++;
+                        const quantity = typeof this.item!.quantity === 'string' ? parseFloat(this.item!.quantity) : this.item!.quantity;
+                        this.item!.quantity = quantity + 1;
                       });
                   }
                   .justifyContent(FlexAlign.Center);
@@ -229,6 +265,125 @@ struct EditItem {
               this.FormDate('到期日期', this.item!.expiryDate || '', (date: string) => {
                 this.item!.expiryDate = date;
               }, true);
+
+              // 消耗速度设置
+              this.FormSection('消耗速度设置');
+
+              // 消耗速度
+              Row() {
+                Column() {
+                  Text('消耗数量')
+                    .fontSize(14)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor('#374151')
+                    .alignSelf(ItemAlign.Start);
+
+                  TextInput({ placeholder: '1', text: this.consumptionQuantity })
+                    .fontSize(14)
+                    .textAlign(TextAlign.Center)
+                    .backgroundColor('#F3F4F6')
+                    .borderRadius(4)
+                    .width(60)
+                    .height(32)
+                    .type(InputType.Number)
+                    .onChange((value: string) => {
+                      this.consumptionQuantity = value;
+                    });
+                }
+                .layoutWeight(1);
+
+                // 消耗单位
+                Column() {
+                  Text('消耗单位')
+                    .fontSize(14)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor('#374151')
+                    .alignSelf(ItemAlign.Start);
+
+                  Select(this.createConsumptionUnitOptions())
+                    .selected(0)
+                    .font({ size: 14 })
+                    .onSelect((index: number, value: string) => {
+                      if (index === 0) {
+                        this.consumptionUnit = this.consumptionUnit;
+                      } else {
+                        this.consumptionUnit = ITEM_UNITS[index - 1].value;
+                      }
+                    });
+                }
+                .layoutWeight(1);
+
+                // 消耗周期
+                Column() {
+                  Text('消耗周期(天)')
+                    .fontSize(14)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor('#374151')
+                    .alignSelf(ItemAlign.Start);
+
+                  TextInput({ placeholder: '1', text: this.consumptionPeriod })
+                    .fontSize(14)
+                    .textAlign(TextAlign.Center)
+                    .backgroundColor('#F3F4F6')
+                    .borderRadius(4)
+                    .width(60)
+                    .height(32)
+                    .type(InputType.Number)
+                    .onChange((value: string) => {
+                      this.consumptionPeriod = value;
+                    });
+                }
+                .layoutWeight(1);
+              }
+              .width('100%')
+              .justifyContent(FlexAlign.SpaceBetween)
+              .margin({ bottom: 16 });
+
+              // 自动消耗设置
+              Row() {
+                Text('自动消耗')
+                  .fontSize(14)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor('#374151')
+                  .layoutWeight(1);
+
+                Toggle({ type: ToggleType.Switch, isOn: this.autoConsumptionEnabled })
+                  .onChange((isOn: boolean) => {
+                    this.autoConsumptionEnabled = isOn;
+                  });
+              }
+              .width('100%')
+              .margin({ bottom: 16 });
+
+              // 条码和标签
+              this.FormSection('其他信息');
+
+              // 条码
+              this.FormField('条码', '请输入条码（可选）', this.barcode, (value: string) => {
+                this.barcode = value;
+              });
+
+              // 标签
+              Column() {
+                Text('标签')
+                  .fontSize(14)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor('#374151')
+                  .alignSelf(ItemAlign.Start);
+
+                TextInput({ placeholder: '请输入标签，用逗号分隔', text: this.tagsInput })
+                  .fontSize(14)
+                  .fontColor('#374151')
+                  .backgroundColor('#F3F4F6')
+                  .borderRadius(8)
+                  .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+                  .height(40)
+                  .onChange((value: string) => {
+                    this.tagsInput = value;
+                  });
+              }
+              .width('100%')
+              .margin({ bottom: 16 });
 
               // 备注
               this.FormSection('备注');
@@ -378,6 +533,7 @@ struct EditItem {
   private async loadItem() {
     this.loading = true;
     try {
+      // 获取路由参数中的物品ID
       const params = router.getParams();
       if (params && (params as RouterParams).itemId) {
         const paramsObj = params as RouterParams;
@@ -391,15 +547,33 @@ struct EditItem {
             unit: item.unit,
             location: item.location,
             brand: item.brand,
+            price: item.price,
             purchaseDate: item.purchaseDate,
             expiryDate: item.expiryDate,
             notes: item.notes,
             image: item.image,
+            images: item.images,
             status: item.status,
             createdAt: item.createdAt,
             updatedAt: item.updatedAt,
-            userId: item.userId
+            userId: item.userId,
+            barcode: item.barcode,
+            tags: item.tags,
+            consumptionRate: item.consumptionRate,
+            autoConsumption: item.autoConsumption,
+            usageHistory: item.usageHistory,
+            aiRecognition: item.aiRecognition,
+            isRestocked: item.isRestocked,
+            isProcessed: item.isProcessed
           };
+
+          // 初始化消耗速度状态
+          this.consumptionQuantity = item.consumptionRate?.quantity?.toString() || '';
+          this.consumptionUnit = item.consumptionRate?.unit || '';
+          this.consumptionPeriod = item.consumptionRate?.period?.toString() || '';
+          this.autoConsumptionEnabled = item.autoConsumption?.enabled || false;
+          this.barcode = item.barcode || '';
+          this.tagsInput = item.tags?.join(', ') || '';
         } else {
           // 如果本地没有，从服务器获取
           await itemStore.fetchItems();
@@ -413,15 +587,33 @@ struct EditItem {
               unit: storeItem.unit,
               location: storeItem.location,
               brand: storeItem.brand,
+              price: storeItem.price,
               purchaseDate: storeItem.purchaseDate,
               expiryDate: storeItem.expiryDate,
               notes: storeItem.notes,
               image: storeItem.image,
+              images: storeItem.images,
               status: storeItem.status,
               createdAt: storeItem.createdAt,
               updatedAt: storeItem.updatedAt,
-              userId: storeItem.userId
+              userId: storeItem.userId,
+              barcode: storeItem.barcode,
+              tags: storeItem.tags,
+              consumptionRate: storeItem.consumptionRate,
+              autoConsumption: storeItem.autoConsumption,
+              usageHistory: storeItem.usageHistory,
+              aiRecognition: storeItem.aiRecognition,
+              isRestocked: storeItem.isRestocked,
+              isProcessed: storeItem.isProcessed
             };
+
+            // 初始化消耗速度状态
+            this.consumptionQuantity = storeItem.consumptionRate?.quantity?.toString() || '';
+            this.consumptionUnit = storeItem.consumptionRate?.unit || '';
+            this.consumptionPeriod = storeItem.consumptionRate?.period?.toString() || '';
+            this.autoConsumptionEnabled = storeItem.autoConsumption?.enabled || false;
+            this.barcode = storeItem.barcode || '';
+            this.tagsInput = storeItem.tags?.join(', ') || '';
           }
         }
       }
@@ -454,17 +646,44 @@ struct EditItem {
 
     this.saving = true;
     try {
+      // 准备消耗速度数据
+      let consumptionRate: ConsumptionRate | undefined = undefined;
+      if (this.consumptionQuantity && this.consumptionUnit && this.consumptionPeriod) {
+        consumptionRate = {
+          quantity: parseInt(this.consumptionQuantity) || 1,
+          unit: this.consumptionUnit,
+          period: parseInt(this.consumptionPeriod) || 1
+        };
+      }
+
+      // 准备自动消耗数据
+      const autoConsumption: AutoConsumption = {
+        enabled: this.autoConsumptionEnabled,
+        lastProcessedAt: this.item!.autoConsumption?.lastProcessedAt
+      };
+
+      // 准备标签数据
+      let tags: string[] | undefined = undefined;
+      if (this.tagsInput.trim()) {
+        tags = this.tagsInput.split(',').map(tag => tag.trim()).filter(tag => tag.length > 0);
+      }
+
       // 准备更新数据
       const updateData: UpdateItemData = {
         name: this.item!.name,
         category: this.item!.category,
-        quantity: this.item!.quantity,
+        quantity: typeof this.item!.quantity === 'string' ? parseFloat(this.item!.quantity) : this.item!.quantity,
         unit: this.item!.unit,
         location: this.item!.location,
         brand: this.item!.brand,
+        price: this.item!.price ? parseFloat(this.item!.price.toString()) : undefined,
         purchaseDate: this.item!.purchaseDate,
         expiryDate: this.item!.expiryDate,
-        notes: this.item!.notes
+        notes: this.item!.notes,
+        consumptionRate: consumptionRate,
+        autoConsumption: autoConsumption,
+        barcode: this.barcode.trim() || undefined,
+        tags: tags
       };
 
       await itemStore.updateItem(this.item!.id, updateData);
@@ -493,6 +712,23 @@ struct EditItem {
     return options;
   }
 
+  private createConsumptionUnitOptions(): SelectOption[] {
+    const options: SelectOption[] = [];
+
+    // 添加当前选项
+    options.push({ value: this.consumptionUnit, selected: true });
+
+    // 添加其他选项
+    for (let i = 0; i < ITEM_UNITS.length; i++) {
+      const unit = ITEM_UNITS[i];
+      if (unit.value !== this.consumptionUnit) {
+        options.push({ value: unit.label, selected: false });
+      }
+    }
+
+    return options;
+  }
+
   private createFormSelectOptions(currentValue: string, options: Option[]): SelectOption[] {
     const selectOptions: SelectOption[] = [];
 
@@ -509,5 +745,43 @@ struct EditItem {
     }
 
     return selectOptions;
+  }
+
+  private initializeServices() {
+    this.storageService = new StorageService(this.context);
+    this.authStore = createAuthStore(this.storageService);
+  }
+
+  private async checkAuthentication() {
+    if (!this.authStore) {
+      this.navigateToLogin();
+      return;
+    }
+
+    try {
+      await this.authStore.restoreSession();
+      const isAuthenticated = this.authStore.isAuthenticated();
+      if (!isAuthenticated) {
+        this.navigateToLogin();
+        return;
+      }
+
+      // 已认证，设置ItemStore的认证令牌
+      const token = this.authStore.getToken();
+      if (token) {
+        itemStore.setAuthToken(token);
+      }
+    } catch (error) {
+      console.error('认证检查失败:', error);
+      this.navigateToLogin();
+    }
+  }
+
+  private navigateToLogin() {
+    router.replaceUrl({
+      url: 'pages/Login'
+    }).catch((error: Error) => {
+      console.error('导航到登录页面失败:', error);
+    });
   }
 }

@@ -2,7 +2,10 @@ import router from '@ohos.router';
 import { itemStore } from '../store/ItemStore';
 import { ItemCard } from '../components/ItemCard';
 import { formatRelativeTime, formatQuantity } from '../utils/DateUtils';
-import { ItemStatus, Item } from '../models/ItemModel';
+import { ItemStatus, Item, ConsumptionRate } from '../models/ItemModel';
+import { createAuthStore, AuthStore } from '../store/AuthStore';
+import { StorageService } from '../services/StorageService';
+import { Context } from '@kit.AbilityKit';
 
 interface RouterParams {
   itemId: string;
@@ -15,7 +18,16 @@ struct ItemDetail {
   @State loading: boolean = false;
   @State showDeleteDialog: boolean = false;
 
+  // 服务实例
+  private context: Context = getContext(this);
+  private storageService: StorageService | null = null;
+  private authStore: AuthStore | null = null;
+
   aboutToAppear() {
+    // 初始化服务和认证检查
+    this.initializeServices();
+    this.checkAuthentication();
+
     this.loadItem();
   }
 
@@ -77,9 +89,12 @@ struct ItemDetail {
               .fontColor('#3B82F6')
               .backgroundColor('transparent')
               .onClick(() => {
+                // 导航到编辑页面
                 router.pushUrl({
                   url: 'pages/EditItem',
                   params: { itemId: this.item!.id }
+                }).catch((error: Error) => {
+                  console.error('导航到编辑页面失败:', error);
                 });
               });
           }
@@ -109,8 +124,13 @@ struct ItemDetail {
                   this.DetailRow('品牌', this.item!.brand);
                 }
 
+                // 价格
+                if (this.item!.price) {
+                  this.DetailRow('价格', this.formatPrice(this.item!.price));
+                }
+
                 // 数量
-                this.DetailRow('数量', formatQuantity(this.item!.quantity, this.item!.unit));
+                this.DetailRow('数量', formatQuantity(typeof this.item!.quantity === 'string' ? parseFloat(this.item!.quantity) : this.item!.quantity, this.item!.unit));
 
                 // 位置
                 this.DetailRow('存储位置', this.item!.location);
@@ -125,6 +145,29 @@ struct ItemDetail {
 
                 // 状态
                 this.DetailRow('状态', this.getStatusText(this.item!.status), this.getStatusColor(this.item!.status));
+
+                // 消耗速度信息
+                if (this.item!.consumptionRate) {
+                  this.DetailRow('消耗速度', this.formatConsumptionRate(this.item!.consumptionRate));
+                }
+
+                // 自动消耗状态
+                if (this.item!.autoConsumption) {
+                  this.DetailRow('自动消耗', this.item!.autoConsumption.enabled ? '已启用' : '已禁用');
+                  if (this.item!.autoConsumption.enabled && this.item!.autoConsumption.lastProcessedAt) {
+                    this.DetailRow('上次处理', this.item!.autoConsumption.lastProcessedAt);
+                  }
+                }
+
+                // 条码信息
+                if (this.item!.barcode) {
+                  this.DetailRow('条码', this.item!.barcode);
+                }
+
+                // 标签
+                if (this.item!.tags && this.item!.tags.length > 0) {
+                  this.DetailRow('标签', this.item!.tags.join(', '));
+                }
 
                 // 创建时间
                 this.DetailRow('添加时间', this.item!.createdAt);
@@ -280,17 +323,33 @@ struct ItemDetail {
   private async loadItem() {
     this.loading = true;
     try {
+      // 获取路由参数中的物品ID
       const params = router.getParams();
       if (params && (params as RouterParams).itemId) {
         const paramsObj = params as RouterParams;
-        const item = itemStore.getItem(paramsObj.itemId);
+        const itemId = paramsObj.itemId;
+
+        console.log('加载物品详情，物品ID:', itemId);
+
+        // 首先尝试从本地Store获取
+        const item = itemStore.getItem(itemId);
         if (item) {
           this.item = item;
+          console.log('从本地Store找到物品:', item.name);
         } else {
-          // 如果本地没有，从服务器获取
+          // 如果本地没有，从服务器重新获取所有物品
+          console.log('本地未找到物品，从服务器获取...');
           await itemStore.fetchItems();
-          this.item = itemStore.getItem(paramsObj.itemId) || null;
+          this.item = itemStore.getItem(itemId) || null;
+
+          if (this.item) {
+            console.log('从服务器找到物品:', this.item.name);
+          } else {
+            console.log('服务器中未找到物品:', itemId);
+          }
         }
+      } else {
+        console.error('未找到物品ID参数:', params);
       }
     } catch (error) {
       console.error('加载物品失败:', error);
@@ -303,39 +362,113 @@ struct ItemDetail {
     try {
       await itemStore.deleteItem(this.item!.id);
       this.showDeleteDialog = false;
-      router.back();
+      // 暂时注释掉，因为API已弃用
+      // router.back();
     } catch (error) {
       console.error('删除物品失败:', error);
     }
   }
 
-  private getStatusText(status: ItemStatus): string {
-    switch (status) {
+  private getStatusText(status: ItemStatus | string): string {
+    const statusStr = typeof status === 'string' ? status : String(status);
+    switch (statusStr) {
       case ItemStatus.NORMAL:
+      case 'normal':
         return '正常';
       case ItemStatus.EXPIRING_SOON:
+      case 'expiring_soon':
         return '即将到期';
       case ItemStatus.EXPIRED:
+      case 'expired':
         return '已过期';
       case ItemStatus.USED_UP:
+      case 'used_up':
         return '已用完';
+      case ItemStatus.EXPIRING:
+      case 'expiring':
+        return '即将到期';
       default:
         return '未知';
     }
   }
 
-  private getStatusColor(status: ItemStatus): string {
-    switch (status) {
+  private getStatusColor(status: ItemStatus | string): string {
+    const statusStr = typeof status === 'string' ? status : String(status);
+    switch (statusStr) {
       case ItemStatus.NORMAL:
+      case 'normal':
         return '#10B981';
       case ItemStatus.EXPIRING_SOON:
+      case 'expiring_soon':
+      case ItemStatus.EXPIRING:
+      case 'expiring':
         return '#F59E0B';
       case ItemStatus.EXPIRED:
+      case 'expired':
         return '#EF4444';
       case ItemStatus.USED_UP:
+      case 'used_up':
         return '#6B7280';
       default:
         return '#6B7280';
     }
+  }
+
+  private initializeServices() {
+    this.storageService = new StorageService(this.context);
+    this.authStore = createAuthStore(this.storageService);
+  }
+
+  private async checkAuthentication() {
+    if (!this.authStore) {
+      this.navigateToLogin();
+      return;
+    }
+
+    try {
+      await this.authStore.restoreSession();
+      const isAuthenticated = this.authStore.isAuthenticated();
+      if (!isAuthenticated) {
+        this.navigateToLogin();
+        return;
+      }
+
+      // 已认证，设置ItemStore的认证令牌
+      const token = this.authStore.getToken();
+      if (token) {
+        itemStore.setAuthToken(token);
+      }
+    } catch (error) {
+      console.error('认证检查失败:', error);
+      this.navigateToLogin();
+    }
+  }
+
+  private navigateToLogin() {
+    router.replaceUrl({
+      url: 'pages/Login'
+    }).catch((error: Error) => {
+      console.error('导航到登录页面失败:', error);
+    });
+  }
+
+  // 格式化价格显示
+  private formatPrice(price: number | string): string {
+    if (price === null || price === undefined || price === '') {
+      return '';
+    }
+    const numPrice = typeof price === 'string' ? parseFloat(price) : price;
+    if (isNaN(numPrice)) {
+      return '';
+    }
+    return `¥${numPrice.toFixed(2)}`;
+  }
+
+  // 格式化消耗速度显示
+  private formatConsumptionRate(rate: ConsumptionRate): string {
+    if (!rate || !rate.quantity || !rate.unit || !rate.period) {
+      return '';
+    }
+    return `${rate.quantity}${rate.unit}/${rate.period}天`;
   }
 }

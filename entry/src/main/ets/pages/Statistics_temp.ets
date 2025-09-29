@@ -106,7 +106,7 @@ struct Statistics {
                 title: '总物品',
                 value: this.items.length,
                 subtitle: '当前总数',
-                icon: '📦',
+                icon: 'app.media.ic_list',
                 color: '#3B82F6'
               });
 
@@ -114,7 +114,7 @@ struct Statistics {
                 title: '正常物品',
                 value: this.items.filter(item => item.status === ItemStatus.NORMAL).length,
                 subtitle: this.getPercentage(this.items.filter(item => item.status === ItemStatus.NORMAL).length) + '%',
-                icon: '✅',
+                icon: 'app.media.ic_add',
                 color: '#10B981'
               });
 
@@ -122,7 +122,7 @@ struct Statistics {
                 title: '即将到期',
                 value: this.items.filter(item => item.status === ItemStatus.EXPIRING_SOON).length,
                 subtitle: this.getPercentage(this.items.filter(item => item.status === ItemStatus.EXPIRING_SOON).length) + '%',
-                icon: '⚠️',
+                icon: 'app.media.ic_notification',
                 color: '#F59E0B'
               });
 
@@ -130,7 +130,7 @@ struct Statistics {
                 title: '已过期',
                 value: this.items.filter(item => item.status === ItemStatus.EXPIRED).length,
                 subtitle: this.getPercentage(this.items.filter(item => item.status === ItemStatus.EXPIRED).length) + '%',
-                icon: '❌',
+                icon: 'app.media.ic_clear',
                 color: '#EF4444'
               });
             }
@@ -329,4 +329,3 @@ struct Statistics {
     .height('100%')
     .backgroundColor('#F9FAFB');
   }
-

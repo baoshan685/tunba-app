@@ -1,0 +1,1421 @@
+{
+  "timestamp": "2025-09-25T01:42:28.541Z",
+  "summary": {
+    "total": 31,
+    "passed": 28,
+    "failed": 3,
+    "skipped": 0
+  },
+  "results": [
+    {
+      "name": "标准API响应格式测试",
+      "description": "验证前端能正确处理标准API响应格式 {success: true, data: {items: [...]}}",
+      "status": "passed",
+      "duration": 102,
+      "error": null,
+      "details": {
+        "responseFormat": "standard",
+        "itemsCount": 5,
+        "categoriesCount": 3,
+        "expiringCount": 2,
+        "stats": {
+          "totalItems": 5,
+          "categories": 3,
+          "expiringSoon": 2,
+          "expired": 0,
+          "normal": 3,
+          "usedUp": 0,
+          "daysUsed": 680
+        }
+      }
+    },
+    {
+      "name": "数组格式API响应测试",
+      "description": "验证前端能正确处理直接返回数组的API响应格式",
+      "status": "passed",
+      "duration": 102,
+      "error": null,
+      "details": {
+        "responseFormat": "array",
+        "itemsCount": 5,
+        "invalidStatusCount": 0,
+        "statusConsistency": true,
+        "items": [
+          {
+            "name": "苹果",
+            "category": "food",
+            "status": "normal",
+            "calculatedStatus": "normal"
+          },
+          {
+            "name": "牛奶",
+            "category": "food",
+            "status": "expiring",
+            "calculatedStatus": "expiring"
+          },
+          {
+            "name": "面包",
+            "category": "food",
+            "status": "normal",
+            "calculatedStatus": "normal"
+          },
+          {
+            "name": "感冒药",
+            "category": "medicine",
+            "status": "normal",
+            "calculatedStatus": "normal"
+          },
+          {
+            "name": "洗面奶",
+            "category": "cosmetics",
+            "status": "expiring",
+            "calculatedStatus": "expiring"
+          }
+        ]
+      }
+    },
+    {
+      "name": "直接数组格式API响应测试",
+      "description": "验证前端能正确处理直接返回物品数组的API响应",
+      "status": "passed",
+      "duration": 101,
+      "error": null,
+      "details": {
+        "responseFormat": "direct",
+        "itemsCount": 5,
+        "stats": {
+          "totalItems": 5,
+          "categories": 3,
+          "expiringSoon": 2,
+          "expired": 0,
+          "normal": 3,
+          "usedUp": 0,
+          "daysUsed": 680
+        },
+        "categoryStats": [
+          {
+            "name": "食品",
+            "count": 3,
+            "percentage": 60,
+            "color": "#3B82F6"
+          },
+          {
+            "name": "药品",
+            "count": 1,
+            "percentage": 20,
+            "color": "#10B981"
+          },
+          {
+            "name": "化妆品",
+            "count": 1,
+            "percentage": 20,
+            "color": "#F59E0B"
+          }
+        ],
+        "itemsSample": [
+          {
+            "id": 1,
+            "name": "苹果",
+            "category": "food",
+            "quantity": 10,
+            "unit": "个",
+            "location": "厨房",
+            "status": "normal",
+            "createdAt": "2024-01-15T10:30:00Z",
+            "expiryDate": "2024-02-15T10:30:00Z"
+          },
+          {
+            "id": 2,
+            "name": "牛奶",
+            "category": "food",
+            "quantity": 2,
+            "unit": "盒",
+            "location": "冰箱",
+            "status": "expiring",
+            "createdAt": "2024-01-20T14:20:00Z",
+            "expiryDate": "2024-01-28T14:20:00Z"
+          },
+          {
+            "id": 3,
+            "name": "面包",
+            "category": "food",
+            "quantity": 1,
+            "unit": "袋",
+            "location": "厨房",
+            "status": "normal",
+            "createdAt": "2024-01-25T09:15:00Z",
+            "expiryDate": "2024-02-05T09:15:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "空数据API响应测试",
+      "description": "验证前端能正确处理空数据的API响应",
+      "status": "passed",
+      "duration": 101,
+      "error": null,
+      "details": {
+        "responseFormat": "empty",
+        "itemsCount": 0,
+        "stats": {
+          "totalItems": 0,
+          "categories": 0,
+          "expiringSoon": 0,
+          "expired": 0,
+          "normal": 0,
+          "usedUp": 0,
+          "daysUsed": 0
+        },
+        "handlesEmptyData": true
+      }
+    },
+    {
+      "name": "错误API响应测试",
+      "description": "验证前端能正确处理API错误响应",
+      "status": "passed",
+      "duration": 101,
+      "error": null,
+      "details": {
+        "responseFormat": "error",
+        "errorCaught": true,
+        "errorMessage": "[object Object]",
+        "handlesError": true
+      }
+    },
+    {
+      "name": "混合状态物品数据测试",
+      "description": "验证前端能正确处理各种状态的物品数据",
+      "status": "passed",
+      "duration": 101,
+      "error": null,
+      "details": {
+        "responseFormat": "mixed",
+        "itemsCount": 5,
+        "statusCounts": {
+          "normal": 2,
+          "expiring": 1,
+          "expired": 1,
+          "used_up": 1
+        },
+        "stats": {
+          "totalItems": 5,
+          "categories": 3,
+          "expiringSoon": 1,
+          "expired": 1,
+          "normal": 2,
+          "usedUp": 1,
+          "daysUsed": 680
+        },
+        "items": [
+          {
+            "name": "新鲜苹果",
+            "category": "food",
+            "status": "normal",
+            "calculatedStatus": "normal"
+          },
+          {
+            "name": "过期牛奶",
+            "category": "food",
+            "status": "used_up",
+            "calculatedStatus": "used_up"
+          },
+          {
+            "name": "即将过期面包",
+            "category": "food",
+            "status": "expiring",
+            "calculatedStatus": "expiring"
+          },
+          {
+            "name": "已过期药品",
+            "category": "medicine",
+            "status": "expired",
+            "calculatedStatus": "expired"
+          },
+          {
+            "name": "正常洗面奶",
+            "category": "cosmetics",
+            "status": "normal",
+            "calculatedStatus": "normal"
+          }
+        ]
+      }
+    },
+    {
+      "name": "大数据量API响应测试",
+      "description": "验证前端能正确处理大量物品数据",
+      "status": "passed",
+      "duration": 102,
+      "error": null,
+      "details": {
+        "responseFormat": "large",
+        "itemsCount": 100,
+        "stats": {
+          "totalItems": 100,
+          "categories": 5,
+          "expiringSoon": 24,
+          "expired": 24,
+          "normal": 20,
+          "usedUp": 32,
+          "daysUsed": 29
+        },
+        "categoryStats": [
+          {
+            "name": "药品",
+            "count": 23,
+            "percentage": 23,
+            "color": "#10B981"
+          },
+          {
+            "name": "食品",
+            "count": 22,
+            "percentage": 22,
+            "color": "#F59E0B"
+          },
+          {
+            "name": "化妆品",
+            "count": 21,
+            "percentage": 21,
+            "color": "#EF4444"
+          },
+          {
+            "name": "其他",
+            "count": 19,
+            "percentage": 19,
+            "color": "#3B82F6"
+          },
+          {
+            "name": "清洁用品",
+            "count": 15,
+            "percentage": 15,
+            "color": "#6B7280"
+          }
+        ],
+        "calculationTime": 0,
+        "performance": "good"
+      }
+    },
+    {
+      "name": "正常登录流程测试",
+      "description": "验证用户能正常登录并获取认证令牌",
+      "status": "passed",
+      "duration": 1,
+      "error": null,
+      "details": {
+        "loginSuccess": true,
+        "userId": 1,
+        "userEmail": "test@example.com",
+        "tokenLength": 28,
+        "token": "mock_jwt_t...",
+        "hasRefreshToken": true
+      }
+    },
+    {
+      "name": "令牌验证和API访问测试",
+      "description": "验证认证令牌能正确用于API访问",
+      "status": "passed",
+      "duration": 52,
+      "error": null,
+      "details": {
+        "tokenValid": true,
+        "apiSuccess": true,
+        "itemsCount": 1,
+        "endpoint": "/items",
+        "tokenType": "Bearer"
+      }
+    },
+    {
+      "name": "令牌过期处理测试",
+      "description": "验证系统能正确处理令牌过期情况",
+      "status": "passed",
+      "duration": 154,
+      "error": null,
+      "details": {
+        "tokenExpired": true,
+        "refreshSuccess": true,
+        "newTokenLength": 27,
+        "newToken": "new_jwt_to..."
+      }
+    },
+    {
+      "name": "无效令牌处理测试",
+      "description": "验证系统能正确处理无效令牌",
+      "status": "passed",
+      "duration": 104,
+      "error": null,
+      "details": {
+        "invalidTokensTested": 5,
+        "handledCorrectly": 5,
+        "errorHandlingSuccess": true
+      }
+    },
+    {
+      "name": "会话恢复测试",
+      "description": "验证应用重启后能正确恢复用户会话",
+      "status": "passed",
+      "duration": 1,
+      "error": null,
+      "details": {
+        "sessionRestored": true,
+        "userId": 1,
+        "userEmail": "test@example.com",
+        "tokenLength": 30,
+        "hasRefreshToken": true
+      }
+    },
+    {
+      "name": "并发认证请求测试",
+      "description": "验证系统在并发认证请求下的稳定性",
+      "status": "passed",
+      "duration": 88,
+      "error": null,
+      "details": {
+        "concurrentRequests": 10,
+        "successfulRequests": 10,
+        "failedRequests": 0,
+        "successRate": 100,
+        "results": [
+          {
+            "requestId": 1,
+            "success": true,
+            "data": {
+              "items": [
+                {
+                  "id": 1,
+                  "name": "并发测试物品1",
+                  "category": "test",
+                  "quantity": 1,
+                  "unit": "个",
+                  "location": "测试",
+                  "status": "normal"
+                }
+              ]
+            }
+          },
+          {
+            "requestId": 2,
+            "success": true,
+            "data": {
+              "items": [
+                {
+                  "id": 2,
+                  "name": "并发测试物品2",
+                  "category": "test",
+                  "quantity": 1,
+                  "unit": "个",
+                  "location": "测试",
+                  "status": "normal"
+                }
+              ]
+            }
+          },
+          {
+            "requestId": 3,
+            "success": true,
+            "data": {
+              "items": [
+                {
+                  "id": 3,
+                  "name": "并发测试物品3",
+                  "category": "test",
+                  "quantity": 1,
+                  "unit": "个",
+                  "location": "测试",
+                  "status": "normal"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "认证状态同步测试",
+      "description": "验证多个组件间的认证状态同步",
+      "status": "passed",
+      "duration": 103,
+      "error": null,
+      "details": {
+        "stateSyncSuccessful": true,
+        "componentsSynced": [
+          "Profile",
+          "Statistics",
+          "ItemStore"
+        ],
+        "loginSync": true,
+        "logoutSync": true
+      }
+    },
+    {
+      "name": "页面初始化时序测试",
+      "description": "验证页面初始化和数据加载的正确时序",
+      "status": "passed",
+      "duration": 357,
+      "error": null,
+      "details": {
+        "timeline": [
+          {
+            "event": "页面开始初始化",
+            "timestamp": 1758764540445
+          },
+          {
+            "event": "aboutToAppear开始",
+            "timestamp": 1758764540456
+          },
+          {
+            "event": "服务初始化完成",
+            "timestamp": 1758764540477
+          },
+          {
+            "event": "导航状态初始化完成",
+            "timestamp": 1758764540482
+          },
+          {
+            "event": "事件总线订阅完成",
+            "timestamp": 1758764540497
+          },
+          {
+            "event": "开始数据加载",
+            "timestamp": 1758764540497
+          },
+          {
+            "event": "认证检查完成",
+            "timestamp": 1758764540528
+          },
+          {
+            "event": "认证令牌设置完成",
+            "timestamp": 1758764540629
+          },
+          {
+            "event": "物品数据加载完成",
+            "timestamp": 1758764540780
+          },
+          {
+            "event": "页面构建完成",
+            "timestamp": 1758764540800
+          }
+        ],
+        "totalTime": 355,
+        "timeAnalysis": [
+          {
+            "from": "页面开始初始化",
+            "to": "aboutToAppear开始",
+            "duration": 11
+          },
+          {
+            "from": "aboutToAppear开始",
+            "to": "服务初始化完成",
+            "duration": 21
+          },
+          {
+            "from": "服务初始化完成",
+            "to": "导航状态初始化完成",
+            "duration": 5
+          },
+          {
+            "from": "导航状态初始化完成",
+            "to": "事件总线订阅完成",
+            "duration": 15
+          },
+          {
+            "from": "事件总线订阅完成",
+            "to": "开始数据加载",
+            "duration": 0
+          },
+          {
+            "from": "开始数据加载",
+            "to": "认证检查完成",
+            "duration": 31
+          },
+          {
+            "from": "认证检查完成",
+            "to": "认证令牌设置完成",
+            "duration": 101
+          },
+          {
+            "from": "认证令牌设置完成",
+            "to": "物品数据加载完成",
+            "duration": 151
+          },
+          {
+            "from": "物品数据加载完成",
+            "to": "页面构建完成",
+            "duration": 20
+          }
+        ],
+        "timingCorrect": true,
+        "criticalPath": [
+          "认证检查完成 -> 认证令牌设置完成: 100ms",
+          "认证令牌设置完成 -> 物品数据加载完成: 150ms"
+        ]
+      }
+    },
+    {
+      "name": "数据加载并发测试",
+      "description": "验证多个页面同时加载数据时的正确性",
+      "status": "passed",
+      "duration": 240,
+      "error": null,
+      "details": {
+        "pagesTested": 3,
+        "allSuccess": true,
+        "dataConsistency": true,
+        "loadingResults": [
+          {
+            "page": "Profile",
+            "success": true,
+            "duration": 158,
+            "itemCount": 3,
+            "items": [
+              {
+                "id": 1,
+                "name": "测试物品1",
+                "category": "food",
+                "quantity": 5,
+                "status": "normal"
+              },
+              {
+                "id": 2,
+                "name": "测试物品2",
+                "category": "medicine",
+                "quantity": 2,
+                "status": "expiring"
+              },
+              {
+                "id": 3,
+                "name": "测试物品3",
+                "category": "cosmetics",
+                "quantity": 1,
+                "status": "normal"
+              }
+            ]
+          },
+          {
+            "page": "Statistics",
+            "success": true,
+            "duration": 161,
+            "itemCount": 3,
+            "items": [
+              {
+                "id": 1,
+                "name": "测试物品1",
+                "category": "food",
+                "quantity": 5,
+                "status": "normal"
+              },
+              {
+                "id": 2,
+                "name": "测试物品2",
+                "category": "medicine",
+                "quantity": 2,
+                "status": "expiring"
+              },
+              {
+                "id": 3,
+                "name": "测试物品3",
+                "category": "cosmetics",
+                "quantity": 1,
+                "status": "normal"
+              }
+            ]
+          },
+          {
+            "page": "ItemList",
+            "success": true,
+            "duration": 239,
+            "itemCount": 3,
+            "items": [
+              {
+                "id": 1,
+                "name": "测试物品1",
+                "category": "food",
+                "quantity": 5,
+                "status": "normal"
+              },
+              {
+                "id": 2,
+                "name": "测试物品2",
+                "category": "medicine",
+                "quantity": 2,
+                "status": "expiring"
+              },
+              {
+                "id": 3,
+                "name": "测试物品3",
+                "category": "cosmetics",
+                "quantity": 1,
+                "status": "normal"
+              }
+            ]
+          }
+        ],
+        "sharedStoreItemCount": 3
+      }
+    },
+    {
+      "name": "缓存策略测试",
+      "description": "验证数据缓存和刷新策略",
+      "status": "passed",
+      "duration": 201,
+      "error": null,
+      "details": {
+        "firstApiCalls": 1,
+        "secondApiCalls": 1,
+        "thirdApiCalls": 2,
+        "cacheStats": {
+          "hitCount": 1,
+          "missCount": 2,
+          "hitRate": 0.3333333333333333
+        },
+        "cacheHitRate": 0.3333333333333333,
+        "dataConsistency": true
+      }
+    },
+    {
+      "name": "数据更新时序测试",
+      "description": "验证数据更新和UI刷新的时序",
+      "status": "passed",
+      "duration": 304,
+      "error": null,
+      "details": {
+        "updateTimeline": [
+          {
+            "event": "用户触发更新",
+            "timestamp": 1758764541242
+          },
+          {
+            "event": "API调用完成",
+            "timestamp": 1758764541363
+          },
+          {
+            "event": "数据处理完成",
+            "timestamp": 1758764541394
+          },
+          {
+            "event": "本地存储更新完成",
+            "timestamp": 1758764541414
+          },
+          {
+            "event": "UI更新触发",
+            "timestamp": 1758764541464
+          },
+          {
+            "event": "UI渲染完成",
+            "timestamp": 1758764541545
+          }
+        ],
+        "totalUpdateTime": 303,
+        "criticalPathTime": 303,
+        "uiUpdated": true,
+        "dataConsistent": true,
+        "sequenceCorrect": true
+      }
+    },
+    {
+      "name": "错误恢复时序测试",
+      "description": "验证错误检测和恢复的时序",
+      "status": "passed",
+      "duration": 1157,
+      "error": null,
+      "details": {
+        "errorTimeline": [
+          {
+            "event": "开始API请求",
+            "timestamp": 1758764541546
+          },
+          {
+            "event": "检测到网络错误",
+            "timestamp": 1758764541597
+          },
+          {
+            "event": "第一次重试",
+            "timestamp": 1758764542598
+          },
+          {
+            "event": "重试失败",
+            "timestamp": 1758764542649
+          },
+          {
+            "event": "加载缓存数据",
+            "timestamp": 1758764542680
+          },
+          {
+            "event": "显示缓存数据",
+            "timestamp": 1758764542701
+          }
+        ],
+        "totalRecoveryTime": 1155,
+        "recoverySuccessful": true,
+        "sequenceCorrect": true,
+        "retryAttempts": 1
+      }
+    },
+    {
+      "name": "实时数据同步测试",
+      "description": "验证实时数据同步和状态更新的时序",
+      "status": "passed",
+      "duration": 123,
+      "error": null,
+      "details": {
+        "syncTimeline": [
+          {
+            "event": "开始实时同步",
+            "timestamp": 1758764542703
+          },
+          {
+            "event": "发布数据更新事件",
+            "timestamp": 1758764542724
+          },
+          {
+            "event": "Statistics收到更新",
+            "timestamp": 1758764542726,
+            "component": "Statistics",
+            "data": {
+              "items": [
+                {
+                  "id": 1,
+                  "name": "实时同步物品",
+                  "category": "food",
+                  "quantity": 5,
+                  "status": "normal"
+                }
+              ],
+              "timestamp": 1758764542724
+            }
+          },
+          {
+            "event": "Profile收到更新",
+            "timestamp": 1758764542726,
+            "component": "Profile",
+            "data": {
+              "items": [
+                {
+                  "id": 1,
+                  "name": "实时同步物品",
+                  "category": "food",
+                  "quantity": 5,
+                  "status": "normal"
+                }
+              ],
+              "timestamp": 1758764542724
+            }
+          },
+          {
+            "event": "ItemList收到更新",
+            "timestamp": 1758764542726,
+            "component": "ItemList",
+            "data": {
+              "items": [
+                {
+                  "id": 1,
+                  "name": "实时同步物品",
+                  "category": "food",
+                  "quantity": 5,
+                  "status": "normal"
+                }
+              ],
+              "timestamp": 1758764542724
+            }
+          },
+          {
+            "event": "所有组件同步完成",
+            "timestamp": 1758764542826
+          }
+        ],
+        "receivedUpdates": 3,
+        "expectedUpdates": 3,
+        "syncSuccessful": true,
+        "syncDelay": 2,
+        "componentUpdateTimes": [
+          {
+            "component": "Statistics",
+            "timestamp": 1758764542726,
+            "delay": 2
+          },
+          {
+            "component": "Profile",
+            "timestamp": 1758764542726,
+            "delay": 2
+          },
+          {
+            "component": "ItemList",
+            "timestamp": 1758764542726,
+            "delay": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "API到ItemStore数据传递测试",
+      "description": "验证API响应数据正确传递到ItemStore",
+      "status": "passed",
+      "duration": 1,
+      "error": null,
+      "details": {
+        "originalItemCount": 2,
+        "processedItemCount": 2,
+        "dataConsistency": true,
+        "stats": {
+          "totalItems": 2,
+          "categories": 2,
+          "expiringSoon": 1,
+          "expired": 0,
+          "normal": 1,
+          "usedUp": 0,
+          "daysUsed": 619
+        },
+        "sampleData": {
+          "original": {
+            "id": 1,
+            "name": "API测试物品1",
+            "category": "food",
+            "quantity": 10,
+            "unit": "个",
+            "location": "厨房",
+            "status": "normal",
+            "createdAt": "2024-01-15T10:30:00Z",
+            "updatedAt": "2024-01-15T10:30:00Z",
+            "userId": "1",
+            "purchaseDate": "2024-01-15T10:30:00Z",
+            "expiryDate": "2024-02-15T10:30:00Z"
+          },
+          "processed": {
+            "id": "1",
+            "name": "API测试物品1",
+            "category": "food",
+            "quantity": 10,
+            "unit": "个",
+            "location": "厨房",
+            "status": "normal",
+            "createdAt": "2024-01-15T10:30:00Z",
+            "updatedAt": "2024-01-15T10:30:00Z",
+            "userId": "1",
+            "purchaseDate": "2024-01-15T10:30:00Z",
+            "expiryDate": "2024-02-15T10:30:00Z"
+          }
+        }
+      }
+    },
+    {
+      "name": "ItemStore到页面数据传递测试",
+      "description": "验证ItemStore数据正确传递到页面组件",
+      "status": "passed",
+      "duration": 154,
+      "error": null,
+      "details": {
+        "pagesTested": 3,
+        "allDataValid": true,
+        "crossPageConsistency": true,
+        "pageStats": {
+          "Statistics": {
+            "itemCount": 3,
+            "filteredCount": 0,
+            "stats": {
+              "totalItems": 0,
+              "categories": 0,
+              "expiringSoon": 0,
+              "expired": 0,
+              "normal": 0,
+              "usedUp": 0
+            }
+          },
+          "Profile": {
+            "itemCount": 3,
+            "filteredCount": 3,
+            "stats": {
+              "totalItems": 3,
+              "categories": 3,
+              "expiringSoon": 1,
+              "expired": 1,
+              "normal": 1,
+              "usedUp": 0
+            }
+          },
+          "ItemList": {
+            "itemCount": 3,
+            "filteredCount": 3,
+            "stats": {
+              "totalItems": 3,
+              "categories": 3,
+              "expiringSoon": 1,
+              "expired": 1,
+              "normal": 1,
+              "usedUp": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "统计数据计算一致性测试",
+      "description": "验证各层级的统计数据计算一致性",
+      "status": "passed",
+      "duration": 0,
+      "error": null,
+      "details": {
+        "testItemsCount": 6,
+        "itemStoreStats": {
+          "totalItems": 6,
+          "categories": 3,
+          "expiringSoon": 2,
+          "expired": 0,
+          "normal": 4,
+          "usedUp": 0
+        },
+        "statisticsStats": {
+          "totalItems": 0,
+          "categories": 0,
+          "expiringSoon": 0,
+          "expired": 0,
+          "normal": 0,
+          "usedUp": 0
+        },
+        "profileStats": {
+          "totalItems": 6,
+          "categories": 3,
+          "expiringSoon": 2,
+          "expired": 0,
+          "normal": 4,
+          "usedUp": 0,
+          "daysUsed": 680
+        },
+        "categoryStats": [
+          {
+            "name": "食品",
+            "count": 2,
+            "percentage": 33,
+            "color": "#3B82F6"
+          },
+          {
+            "name": "药品",
+            "count": 2,
+            "percentage": 33,
+            "color": "#10B981"
+          },
+          {
+            "name": "化妆品",
+            "count": 2,
+            "percentage": 33,
+            "color": "#F59E0B"
+          }
+        ],
+        "consistencyIssues": [],
+        "isConsistent": true
+      }
+    },
+    {
+      "name": "事件总线数据传递测试",
+      "description": "验证事件总线的数据传递和同步",
+      "status": "passed",
+      "duration": 154,
+      "error": null,
+      "details": {
+        "componentsTested": 3,
+        "allComponentsReceivedEvents": true,
+        "dataConsistency": true,
+        "eventHistory": [
+          {
+            "event": "items_updated",
+            "data": {
+              "items": [
+                {
+                  "id": 1,
+                  "name": "事件测试物品",
+                  "category": "food",
+                  "quantity": 5,
+                  "status": "normal"
+                },
+                {
+                  "id": 2,
+                  "name": "事件测试物品2",
+                  "category": "medicine",
+                  "quantity": 2,
+                  "status": "expiring"
+                }
+              ],
+              "timestamp": 1758764542981
+            },
+            "timestamp": 1758764542981
+          },
+          {
+            "event": "item_created",
+            "data": {
+              "id": 3,
+              "name": "新物品",
+              "category": "cosmetics",
+              "quantity": 1,
+              "status": "normal"
+            },
+            "timestamp": 1758764543032
+          },
+          {
+            "event": "stats_updated",
+            "data": {
+              "totalItems": 3,
+              "categories": 3,
+              "expiringSoon": 1,
+              "timestamp": 1758764543084
+            },
+            "timestamp": 1758764543084
+          }
+        ],
+        "receivedDataByComponent": {
+          "Statistics": [
+            {
+              "event": "items_updated",
+              "data": {
+                "items": [
+                  {
+                    "id": 1,
+                    "name": "事件测试物品",
+                    "category": "food",
+                    "quantity": 5,
+                    "status": "normal"
+                  },
+                  {
+                    "id": 2,
+                    "name": "事件测试物品2",
+                    "category": "medicine",
+                    "quantity": 2,
+                    "status": "expiring"
+                  }
+                ],
+                "timestamp": 1758764542981
+              },
+              "timestamp": 1758764542982
+            },
+            {
+              "event": "item_created",
+              "data": {
+                "id": 3,
+                "name": "新物品",
+                "category": "cosmetics",
+                "quantity": 1,
+                "status": "normal"
+              },
+              "timestamp": 1758764543034
+            },
+            {
+              "event": "stats_updated",
+              "data": {
+                "totalItems": 3,
+                "categories": 3,
+                "expiringSoon": 1,
+                "timestamp": 1758764543084
+              },
+              "timestamp": 1758764543085
+            }
+          ],
+          "Profile": [
+            {
+              "event": "items_updated",
+              "data": {
+                "items": [
+                  {
+                    "id": 1,
+                    "name": "事件测试物品",
+                    "category": "food",
+                    "quantity": 5,
+                    "status": "normal"
+                  },
+                  {
+                    "id": 2,
+                    "name": "事件测试物品2",
+                    "category": "medicine",
+                    "quantity": 2,
+                    "status": "expiring"
+                  }
+                ],
+                "timestamp": 1758764542981
+              },
+              "timestamp": 1758764542982
+            },
+            {
+              "event": "item_created",
+              "data": {
+                "id": 3,
+                "name": "新物品",
+                "category": "cosmetics",
+                "quantity": 1,
+                "status": "normal"
+              },
+              "timestamp": 1758764543034
+            },
+            {
+              "event": "stats_updated",
+              "data": {
+                "totalItems": 3,
+                "categories": 3,
+                "expiringSoon": 1,
+                "timestamp": 1758764543084
+              },
+              "timestamp": 1758764543085
+            }
+          ],
+          "ItemList": [
+            {
+              "event": "items_updated",
+              "data": {
+                "items": [
+                  {
+                    "id": 1,
+                    "name": "事件测试物品",
+                    "category": "food",
+                    "quantity": 5,
+                    "status": "normal"
+                  },
+                  {
+                    "id": 2,
+                    "name": "事件测试物品2",
+                    "category": "medicine",
+                    "quantity": 2,
+                    "status": "expiring"
+                  }
+                ],
+                "timestamp": 1758764542981
+              },
+              "timestamp": 1758764542982
+            },
+            {
+              "event": "item_created",
+              "data": {
+                "id": 3,
+                "name": "新物品",
+                "category": "cosmetics",
+                "quantity": 1,
+                "status": "normal"
+              },
+              "timestamp": 1758764543034
+            },
+            {
+              "event": "stats_updated",
+              "data": {
+                "totalItems": 3,
+                "categories": 3,
+                "expiringSoon": 1,
+                "timestamp": 1758764543084
+              },
+              "timestamp": 1758764543085
+            }
+          ]
+        },
+        "eventDeliverySuccess": true
+      }
+    },
+    {
+      "name": "数据持久化传递测试",
+      "description": "验证数据持久化和恢复的传递完整性",
+      "status": "failed",
+      "duration": 67,
+      "error": "数据持久化恢复失败: 用户数据未恢复, 认证令牌未恢复, 物品数据未恢复, 设置数据未恢复",
+      "details": {
+        "originalData": {
+          "hasUser": true,
+          "hasToken": true,
+          "hasItems": true,
+          "hasSettings": true,
+          "itemsCount": 2
+        },
+        "restoredData": {
+          "hasUser": false,
+          "hasToken": false,
+          "hasItems": false,
+          "hasSettings": false,
+          "itemsCount": 0
+        },
+        "dataIntegrity": false,
+        "integrityIssues": [
+          "用户数据未恢复",
+          "认证令牌未恢复",
+          "物品数据未恢复",
+          "设置数据未恢复"
+        ]
+      }
+    },
+    {
+      "name": "网络连接错误测试",
+      "description": "验证网络连接失败时的错误处理",
+      "status": "failed",
+      "duration": 206,
+      "error": "网络错误处理不正确: 无法解析服务器地址",
+      "details": {}
+    },
+    {
+      "name": "认证错误测试",
+      "description": "验证各种认证错误场景的处理",
+      "status": "passed",
+      "duration": 257,
+      "error": null,
+      "details": {
+        "authErrorScenariosTested": 5,
+        "allHandledCorrectly": true,
+        "scenarios": [
+          "令牌过期",
+          "无效令牌",
+          "空令牌",
+          "null令牌",
+          "伪造令牌"
+        ],
+        "tokenRefreshWorking": true
+      }
+    },
+    {
+      "name": "API响应错误测试",
+      "description": "验证各种API响应错误的处理",
+      "status": "failed",
+      "duration": 408,
+      "error": "部分API响应错误处理不正确",
+      "details": {
+        "errorResponsesTested": 8,
+        "allHandledCorrectly": false,
+        "handlingResults": [
+          {
+            "status": 400,
+            "message": "请求参数错误",
+            "handledCorrectly": true,
+            "actualError": "请求参数错误"
+          },
+          {
+            "status": 401,
+            "message": "未授权访问",
+            "handledCorrectly": true,
+            "actualError": "认证失败，请重新登录"
+          },
+          {
+            "status": 403,
+            "message": "权限不足",
+            "handledCorrectly": true,
+            "actualError": "权限不足"
+          },
+          {
+            "status": 404,
+            "message": "资源不存在",
+            "handledCorrectly": true,
+            "actualError": "资源不存在"
+          },
+          {
+            "status": 422,
+            "message": "数据验证失败",
+            "handledCorrectly": true,
+            "actualError": "请求参数错误"
+          },
+          {
+            "status": 500,
+            "message": "服务器内部错误",
+            "handledCorrectly": true,
+            "actualError": "服务器内部错误"
+          },
+          {
+            "status": 502,
+            "message": "网关错误",
+            "handledCorrectly": true,
+            "actualError": "网关错误"
+          },
+          {
+            "status": 503,
+            "message": "服务不可用",
+            "handledCorrectly": false,
+            "actualError": "服务不可用"
+          }
+        ],
+        "criticalErrorsHandled": false
+      }
+    },
+    {
+      "name": "数据边界条件测试",
+      "description": "验证各种数据边界条件的处理",
+      "status": "passed",
+      "duration": 5,
+      "error": null,
+      "details": {
+        "testResults": {
+          "emptyData": true,
+          "largeData": {
+            "success": true,
+            "calculationTime": 1
+          },
+          "extremeValues": {
+            "success": true,
+            "stats": {
+              "totalItems": 4,
+              "categories": 4,
+              "expiringSoon": 0,
+              "expired": 0,
+              "normal": 2,
+              "usedUp": 2,
+              "daysUsed": 0
+            }
+          },
+          "invalidDates": {
+            "success": true,
+            "stats": {
+              "totalItems": 3,
+              "categories": 3,
+              "expiringSoon": 0,
+              "expired": 0,
+              "normal": 3,
+              "usedUp": 0,
+              "daysUsed": null
+            }
+          }
+        },
+        "allPassed": true,
+        "largeDataPerformance": 1,
+        "edgeCasesHandled": 4
+      }
+    },
+    {
+      "name": "并发和竞态条件测试",
+      "description": "验证并发场景下的数据一致性",
+      "status": "passed",
+      "duration": 167,
+      "error": null,
+      "details": {
+        "modificationResults": {
+          "conflicts": 6,
+          "successfulUpdates": 4,
+          "finalQuantity": 6,
+          "finalVersion": 5
+        },
+        "readResults": {
+          "totalReads": 20,
+          "inconsistencies": 0,
+          "consistentReads": 20
+        },
+        "reasonableConflictRate": true,
+        "readConsistencyRate": true,
+        "concurrencyHandling": true
+      }
+    },
+    {
+      "name": "内存和资源限制测试",
+      "description": "验证资源限制下的系统行为",
+      "status": "passed",
+      "duration": 4296,
+      "error": null,
+      "details": {
+        "memoryPressureTest": {
+          "success": true,
+          "arraysCreated": 100,
+          "totalItems": 1000000,
+          "estimatedMemoryMB": "326.81"
+        },
+        "fileDescriptorTest": {
+          "success": true,
+          "maxFilesOpened": 100
+        },
+        "memoryLeakTest": {
+          "success": true,
+          "iterationsCompleted": 1000
+        },
+        "allTestsPassed": true
+      }
+    }
+  ],
+  "recommendations": [
+    {
+      "type": "critical",
+      "message": "3 个测试失败，需要立即修复"
+    }
+  ]
+}

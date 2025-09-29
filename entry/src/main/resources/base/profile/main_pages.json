@@ -8,6 +8,8 @@
     "pages/Login",
     "pages/Register",
     "pages/Statistics",
-    "pages/Profile"
+    "pages/Profile",
+    "pages/LocationManagement",
+    "pages/StatisticsOptimized"
   ]
 }

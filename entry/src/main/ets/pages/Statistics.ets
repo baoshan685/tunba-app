@@ -1,6 +1,7 @@
 import router from '@ohos.router';
 import { itemStore } from '../store/ItemStore';
 import { StatsCard } from '../components/StatsCard';
+import { Icon } from '../components/IconComponents';
 import { ItemStatus, Item } from '../models/ItemModel';
 import { TabBar } from '../components/TabBar';
 import { StyleConstants } from '../common/StyleConstants';
@@ -103,7 +104,7 @@ struct Statistics {
             .layoutWeight(1)
             .textAlign(TextAlign.Center);
 
-          Image($r(IconConstants.ICON_EXPORT))
+          Image(IconConstants.ICON_EXPORT_DATA)
             .width(24)
             .height(24)
             .onClick(() => {
@@ -222,16 +223,16 @@ struct Statistics {
               // 统计卡片网格
               Column() {
                 Row() {
-                  this.StatCard('📦', '总物品', this.getTotalItemsCount().toString(), '当前总数', '#3B82F6');
-                  this.StatCard('✅', '正常物品', this.getNormalItemsCount().toString(), this.getPercentage(this.getNormalItemsCount()) + '%', '#10B981');
+                  this.StatCard(IconConstants.TAB_LIST, '总物品', this.getTotalItemsCount().toString(), '当前总数', StyleConstants.PRIMARY_COLOR);
+                  this.StatCard(IconConstants.ICON_SUCCESS, '正常物品', this.getNormalItemsCount().toString(), this.getPercentage(this.getNormalItemsCount()) + '%', StyleConstants.SUCCESS_COLOR);
                 }
                 .width('100%')
                 .justifyContent(FlexAlign.SpaceBetween)
                 .margin({ bottom: 12 });
 
                 Row() {
-                  this.StatCard('⚠️', '即将到期', this.getExpiringItemsCount().toString(), this.getPercentage(this.getExpiringItemsCount()) + '%', '#F59E0B');
-                  this.StatCard('❌', '已过期', this.getExpiredItemsCount().toString(), this.getPercentage(this.getExpiredItemsCount()) + '%', '#EF4444');
+                  this.StatCard(IconConstants.ICON_WARNING, '即将到期', this.getExpiringItemsCount().toString(), this.getPercentage(this.getExpiringItemsCount()) + '%', StyleConstants.WARNING_COLOR);
+                  this.StatCard(IconConstants.ICON_ERROR, '已过期', this.getExpiredItemsCount().toString(), this.getPercentage(this.getExpiredItemsCount()) + '%', StyleConstants.DANGER_COLOR);
                 }
                 .width('100%')
                 .justifyContent(FlexAlign.SpaceBetween);
@@ -805,12 +806,24 @@ struct Statistics {
     return diffDays;
   }
 
-  @Builder StatCard(icon: string, title: string, value: string, subtitle: string, color: string) {
+  @Builder StatCard(icon: Resource | string, title: string, value: string, subtitle: string, color: string) {
     Column() {
       Row() {
-        Text(icon)
-          .fontSize(20)
-          .margin({ right: 8 });
+        // 图标容器（带浅色背景）
+        Row() {
+          Icon({
+            icon: icon,
+            iconSize: 'large',
+            color: color
+          });
+        }
+        .width(40)
+        .height(40)
+        .justifyContent(FlexAlign.Center)
+        .alignItems(VerticalAlign.Center)
+        .backgroundColor(color + '20')
+        .borderRadius(20)
+        .margin({ right: 8 });
         
         Column() {
           Text(title)

@@ -1,6 +1,9 @@
-import router from '@ohos.router';
 import { StyleConstants } from '../common/StyleConstants';
+import { IconConstants } from '../common/IconConstants';
+import { Icon } from './IconComponents';
+import { navigationManager, TabChangeData } from '../common/NavigationManager';
 import { eventBus } from '../common/EventBus';
+import { themeManager } from '../common/ThemeManager';
 
 interface TabItem {
   icon: Resource;
@@ -13,68 +16,77 @@ interface TabItem {
 export struct TabBar {
   @State private currentIndex: number = 0;
   @State private clickedIndex: number = -1;
-  private tabItems: TabItem[] = [
-    {
-      icon: $r('app.media.ic_home'),
-      activeIcon: $r('app.media.ic_home_active'),
-      label: '首页',
-      route: 'pages/Index'
-    },
-    {
-      icon: $r('app.media.ic_list'),
-      activeIcon: $r('app.media.ic_list_active'),
-      label: '物品',
-      route: 'pages/ItemList'
-    },
-    {
-      icon: $r('app.media.ic_add_circle'),
-      activeIcon: $r('app.media.ic_add_circle_active'),
-      label: '添加',
-      route: 'pages/AddItem'
-    },
-    {
-      icon: $r('app.media.ic_chart'),
-      activeIcon: $r('app.media.ic_chart_active'),
-      label: '统计',
-      route: 'pages/Statistics'
-    },
-    {
-      icon: $r('app.media.ic_profile'),
-      activeIcon: $r('app.media.ic_profile_active'),
-      label: '我的',
-      route: 'pages/Profile'
-    }
-  ];
 
   aboutToAppear() {
-    // 根据当前路由设置选中状态
-    this.updateCurrentIndex();
+    // 从全局导航管理器获取当前状态
+    this.currentIndex = navigationManager.getCurrentIndex();
+
+    // 监听全局状态变更事件
+    eventBus.on('tabIndexChanged', this.handleTabChange);
+
+    // 强制更新路由状态
+    navigationManager.updateCurrentIndexFromRoute();
+  }
+
+  aboutToDisappear() {
+    // 移除事件监听器
+    eventBus.off('tabIndexChanged', this.handleTabChange);
+  }
+
+  private handleTabChange = (data?: Object): void => {
+    if (data) {
+      const tabData = data as TabChangeData;
+      if (typeof tabData.index === 'number') {
+        this.currentIndex = tabData.index;
+        console.log('TabBar: 接收到Tab索引变更事件:', tabData.index);
+      }
+    }
   }
 
   build() {
     Row() {
-      ForEach(this.tabItems, (item: TabItem, index: number) => {
+      ForEach(this.getTabItems(), (item: TabItem, index: number) => {
         Column() {
-          Image(this.currentIndex === index ? item.activeIcon : item.icon)
-            .width(24)
-            .height(24)
-            .margin({ bottom: 4 })
-            .scale({
-              x: this.clickedIndex === index ? 0.8 : 1,
-              y: this.clickedIndex === index ? 0.8 : 1
-            })
-            .animation({
-              duration: 150,
-              curve: Curve.EaseInOut
+          // 图标容器，添加动画效果和指示器
+          Stack() {
+            // 活跃状态背景
+            if (this.currentIndex === index) {
+              Circle()
+                .width(40)
+                .height(40)
+                .fill(StyleConstants.PRIMARY_COLOR + '15')
+                .opacity(0.8);
+            }
+
+            Icon({
+              icon: this.currentIndex === index ? item.activeIcon : item.icon,
+              iconSize: this.currentIndex === index ? IconConstants.ICON_SIZE_LARGE : IconConstants.ICON_SIZE_MEDIUM,
+              color: this.currentIndex === index ? StyleConstants.PRIMARY_COLOR : StyleConstants.TEXT_SECONDARY,
+              clickable: false
             });
+          }
+          .width(48)
+          .height(48)
+          .alignContent(Alignment.Center)
+          .margin({ bottom: StyleConstants.SPACING_XS })
+          .scale({
+            x: this.clickedIndex === index ? 0.9 : 1,
+            y: this.clickedIndex === index ? 0.9 : 1
+          })
+          .animation({
+            duration: 200,
+            curve: Curve.EaseInOut
+          });
 
           Text(item.label)
-            .fontSize(10)
+            .fontSize(StyleConstants.FONT_SIZE_SMALL)
             .fontColor(this.currentIndex === index ? StyleConstants.PRIMARY_COLOR : StyleConstants.TEXT_SECONDARY)
             .fontWeight(this.currentIndex === index ? FontWeight.Medium : FontWeight.Normal)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
             .opacity(this.clickedIndex === index ? 0.7 : 1)
             .animation({
-              duration: 150,
+              duration: 200,
               curve: Curve.EaseInOut
             });
         }
@@ -82,7 +94,7 @@ export struct TabBar {
         .padding({ top: 8, bottom: 8 })
         .justifyContent(FlexAlign.Center)
         .onClick(() => {
-          this.navigateToPage(index, item.route);
+          this.navigateToPage(index);
 
           // 添加点击动画效果
           this.clickedIndex = index;
@@ -100,51 +112,26 @@ export struct TabBar {
     .justifyContent(FlexAlign.SpaceAround);
   }
 
-  private navigateToPage(index: number, route: string) {
-    // 如果点击的是首页按钮
-    if (index === 0) {
-      this.currentIndex = index;
-      // 首页始终刷新数据，提供用户反馈
-      this.refreshHomePage();
-      // 如果不在首页，则跳转到首页
-      if (this.currentIndex !== index || !router.getState()?.path?.includes('Index')) {
-        router.pushUrl({
-          url: route
-        }).catch((error: Error) => {
-          console.error('导航失败:', error);
-        });
-      }
-      return;
+  private async navigateToPage(index: number) {
+    const tabItems = navigationManager.getTabItems();
+    const targetTab = tabItems[index];
+
+    console.log('TabBar点击:', targetTab.label, '索引:', index);
+
+    // 使用全局导航管理器进行导航
+    const success = await navigationManager.navigateToTab(index);
+
+    if (!success) {
+      console.error('TabBar导航失败:', targetTab.label);
+      // 可以在这里显示错误提示
     }
-
-    // 其他Tab的逻辑保持不变
-    if (this.currentIndex === index) {
-      return; // 已经在当前页面，不需要跳转
-    }
-
-    this.currentIndex = index;
-
-    router.pushUrl({
-      url: route
-    }).catch((error: Error) => {
-      console.error('导航失败:', error);
-    });
   }
 
-  private refreshHomePage() {
-    // 刷新首页数据
-    console.log('刷新首页数据');
-    eventBus.emit('refreshHome');
-  }
+  // 移除refreshHomePage方法，现在由NavigationManager处理
+  // 移除updateCurrentIndex方法，现在由NavigationManager处理
 
-  private updateCurrentIndex() {
-    // 根据当前路由更新选中状态
-    const currentRoute = router.getState()?.path || '';
-
-    this.tabItems.forEach((item, index: number) => {
-      if (currentRoute.includes(item.route.split('/').pop() || '')) {
-        this.currentIndex = index;
-      }
-    });
+  // 添加获取TabItems方法
+  private getTabItems() {
+    return navigationManager.getTabItems();
   }
 }

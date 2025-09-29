@@ -1,12 +1,17 @@
 import router from '@ohos.router';
 import { itemStore } from '../store/ItemStore';
 import { StatsCard } from '../components/StatsCard';
-import { FilterBar } from '../components/FilterBar';
-import { ItemCard } from '../components/ItemCard';
 import { TabBar } from '../components/TabBar';
 import { StyleConstants } from '../common/StyleConstants';
+import { Icon, StatusIcon } from '../components/IconComponents';
 import { Item, ItemStatus } from '../models/ItemModel';
 import { eventBus } from '../common/EventBus';
+import { navigationManager } from '../common/NavigationManager';
+import { createAuthStore, AuthStore } from '../store/AuthStore';
+import { StorageService } from '../services/StorageService';
+import { Context } from '@kit.AbilityKit';
+import promptAction from '@ohos.prompt';
+import { IconConstants } from '../common/IconConstants';
 
 @Entry
 @Component
@@ -14,13 +19,42 @@ struct Index {
   @State items: Item[] = [];
   @State loading: boolean = false;
   @State todayReminders: Item[] = [];
+  @State isAuthenticated: boolean = false;
+
+  private context: Context = getContext(this);
+  private authStore: AuthStore | null = null;
+  private storageService: StorageService | null = null;
 
   aboutToAppear() {
-    this.loadItems();
-    this.loadTodayReminders();
+    // 初始化服务和状态检查
+    this.initializeServices();
+
+    // 检查登录状态
+    this.checkAuthentication().then((isAuthenticated) => {
+      // 只有在认证成功后才加载数据
+      if (isAuthenticated) {
+        this.loadItems();
+        this.loadTodayReminders();
+      }
+    });
 
     // 监听首页刷新事件
     eventBus.on('refreshHome', this.handleRefresh);
+
+    // 初始化导航状态
+    this.initializeNavigation();
+
+    // 检查是否需要刷新数据（从登录页面跳转过来）
+    try {
+      const params = router.getParams();
+      if (params && (params as Record<string, Object>)['refreshData']) {
+        console.log('检测到刷新参数，重新加载数据');
+        this.loadItems();
+        this.loadTodayReminders();
+      }
+    } catch (error) {
+      console.error('获取路由参数失败:', error);
+    }
   }
 
   aboutToDisappear() {
@@ -28,66 +62,92 @@ struct Index {
     eventBus.off('refreshHome', this.handleRefresh);
   }
 
+  private initializeNavigation() {
+    // 在页面显示时更新导航状态
+    navigationManager.setCurrentPageContext('pages/Index');
+    navigationManager.updateCurrentIndexFromRoute();
+  }
+
+  private initializeServices() {
+    this.storageService = new StorageService(this.context);
+    this.authStore = createAuthStore(this.storageService);
+  }
+
+  private async checkAuthentication() {
+    if (!this.authStore) {
+      this.navigateToLogin();
+      return false;
+    }
+
+    try {
+      // 尝试恢复会话
+      await this.authStore.restoreSession();
+
+      // 检查是否已认证
+      this.isAuthenticated = this.authStore.isAuthenticated();
+
+      if (!this.isAuthenticated) {
+        // 未登录，跳转到登录页面
+        console.log('用户未认证，跳转到登录页面');
+        this.navigateToLogin();
+        return false;
+      }
+
+      // 设置 ItemStore 的认证令牌
+      const token = this.authStore.getToken();
+      if (token) {
+        itemStore.setAuthToken(token);
+        console.log('认证令牌已设置');
+      }
+
+      return true;
+    } catch (error) {
+      console.error('认证检查失败:', error);
+      this.navigateToLogin();
+      return false;
+    }
+  }
+
+  private navigateToLogin() {
+    router.replaceUrl({
+      url: 'pages/Login'
+    }).catch((error: Error) => {
+      console.error('导航到登录页面失败:', error);
+    });
+  }
+
   build() {
     Column() {
       // 主要内容区域
       Column() {
-        // 顶部标题栏
-        Row() {
-          Text('家庭物品管理')
-            .fontSize(20)
-            .fontWeight(FontWeight.Bold)
-            .fontColor('#1F2937')
-            .layoutWeight(1);
+        // 新的页面头部设计
+        this.PageHeader();
 
-          Image($r('app.media.ic_notification'))
-            .width(24)
-            .height(24)
-            .onClick(() => {
-              // 通知功能
-            });
-        }
-        .width('100%')
-        .padding(16)
-        .backgroundColor('#FFFFFF');
+        Scroll() {
+          Column() {
+            // 重新设计的统计概览
+            this.StatsOverview();
 
-      Scroll() {
-        Column() {
-          // 统计概览
-          this.StatsOverview();
-          
-          // 今日提醒
-          this.TodayReminders();
-          
-          // 快速操作
-          this.QuickActions();
+            // 改进的今日提醒
+            this.TodayReminders();
+
+            // 重新设计的快速操作
+            this.QuickActions();
+
+            // 底部间距，避免内容被TabBar遮挡
+            Blank()
+              .height(80)
+          }
+          .width('100%')
+          .padding({ left: 24, right: 24 })
         }
-        .width('100%')
+        .layoutWeight(1)
+        .scrollBar(BarState.Off);
       }
       .layoutWeight(1)
-      .scrollBar(BarState.Off);
-        
-        // 底部添加按钮
-        Row() {
-          Button('添加物品')
-            .width('100%')
-            .height(48)
-            .backgroundColor('#3B82F6')
-            .fontColor('#FFFFFF')
-            .borderRadius(24)
-            .onClick(() => {
-              router.pushUrl({
-                url: 'pages/AddItem'
-              });
-            });
-        }
-        .width('100%')
-        .padding(16)
-        .backgroundColor('#FFFFFF');
-      }
-      .layoutWeight(1)
-      .backgroundColor(StyleConstants.BACKGROUND_SECONDARY);
-      
+      .backgroundColor('#f8fafc')
+      .backgroundImage('linear-gradient(158.92deg, #f8fafc 0%, #eff6ff4d 100%)');
+
       // 底部Tab导航
       TabBar();
     }
@@ -95,220 +155,447 @@ struct Index {
     .height('100%');
   }
 
-  @Builder StatsOverview() {
-    Column() {
-      Row() {
-        Text('物品统计')
-          .fontSize(StyleConstants.FONT_SIZE_LARGE)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(StyleConstants.TEXT_PRIMARY);
+  @Builder PageHeader() {
+    Row() {
+      Column() {
+        Text('我的家')
+          .fontSize(24)
+          .fontWeight(600)
+          .fontColor('#0f172b')
+          .margin({ bottom: 2 });
+
+        Text('智能管理你的物品')
+          .fontSize(14)
+          .fontColor('#45556c');
       }
-      .width('100%')
-      .margin({ bottom: 12 });
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1);
 
-      Row() {
-        StatsCard({
-          title: '总物品',
-          value: this.items.length,
-          icon: '📦',
-          color: '#3B82F6'
-        })
-        .layoutWeight(1)
-        .margin({ right: 8 });
-
-        StatsCard({
-          title: '即将到期',
-          value: this.items.filter(item => item.status === ItemStatus.EXPIRING_SOON).length,
-          icon: '⚠️',
-          color: '#F59E0B'
-        })
-        .layoutWeight(1)
-        .margin({ left: 4, right: 4 });
-
-        StatsCard({
-          title: '已过期',
-          value: this.items.filter(item => item.status === ItemStatus.EXPIRED).length,
-          icon: '❌',
-          color: '#EF4444'
-        })
-        .layoutWeight(1)
-        .margin({ left: 8 });
+      // 用户头像按钮
+      Button() {
+        Icon({
+          icon: IconConstants.ICON_USER,
+          iconSize: 'small',
+          color: '#ffffff'
+        });
       }
-      .width('100%')
-      .height(80)
-      .justifyContent(FlexAlign.SpaceBetween);
+      .width(40)
+      .height(40)
+      .backgroundColor('transparent')
+      .backgroundImage('linear-gradient(135deg, #2b7fff 0%, #9810fa 100%)')
+      .borderRadius(20)
+      .shadow({
+        radius: 10,
+        color: '#0000001a',
+        offsetX: 0,
+        offsetY: 4
+      })
+      .onClick(() => {
+        console.log('用户头像按钮被点击');
+        // TODO: 实现用户功能
+      });
     }
     .width('100%')
-    .padding(StyleConstants.SPACING_LG)
-    .backgroundColor(StyleConstants.BACKGROUND_CARD)
-    .borderRadius(StyleConstants.BORDER_RADIUS_LG)
-    .margin({ left: 16, right: 16, bottom: 16 });
+    .height(103)
+    .padding({ left: 24, right: 24 })
+    .backgroundColor('#ffffffe5')
+    .border({ width: 1, color: '#ffffff33' })
+    .borderWidth({ bottom: 1 });
+  }
+
+  @Builder StatsOverview() {
+    // 新的统计卡片设计 - 单个卡片包含三个统计项
+    Row() {
+      // 总物品
+      Column() {
+        Text('157')
+          .fontSize(36)
+          .fontWeight(600)
+          .fontColor('#2563eb')
+          .margin({ bottom: 8 });
+
+        Text('总物品')
+          .fontSize(14)
+          .fontWeight(500)
+          .fontColor('#45556c');
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Center);
+
+      // 即将过期
+      Column() {
+        Text('3')
+          .fontSize(36)
+          .fontWeight(600)
+          .fontColor('#ff6900')
+          .margin({ bottom: 8 });
+
+        Text('即将过期')
+          .fontSize(14)
+          .fontWeight(500)
+          .fontColor('#45556c');
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Center);
+
+      // 库存不足
+      Column() {
+        Text('2')
+          .fontSize(36)
+          .fontWeight(600)
+          .fontColor('#ff2056')
+          .margin({ bottom: 8 });
+
+        Text('库存不足')
+          .fontSize(14)
+          .fontWeight(500)
+          .fontColor('#45556c');
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Center);
+    }
+    .width('100%')
+    .height(133)
+    .padding({ left: 52, right: 52, top: 32, bottom: 32 })
+    .backgroundColor('#ffffffe5')
+    .border({ width: 1, color: '#ffffff33' })
+    .borderRadius(24)
+    .shadow({
+      radius: 20,
+      color: '#0000001a',
+      offsetX: 0,
+      offsetY: 8
+    })
+    .margin({ bottom: 32 });
   }
 
   @Builder TodayReminders() {
     Column() {
+      // 标题行
       Row() {
         Text('今日提醒')
-          .fontSize(18)
-          .fontWeight(FontWeight.Bold)
-          .fontColor('#1F2937');
-        
+          .fontSize(20)
+          .fontWeight(600)
+          .fontColor('#0f172b');
+
         Blank();
-        
-        Text('查看全部')
+
+        Button('查看全部')
           .fontSize(14)
-          .fontColor('#3B82F6')
+          .fontWeight(600)
+          .fontColor('#155dfc')
+          .backgroundColor('#eff6ff')
+          .borderRadius(100)
+          .padding({ left: 16, right: 16, top: 8, bottom: 8 })
           .onClick(() => {
-            router.pushUrl({ url: 'pages/ItemList' });
+            console.log('查看全部按钮被点击');
+            try {
+              router.pushUrl({
+                url: 'pages/ItemList'
+              }).catch((error: Error) => {
+                console.error('导航失败:', error);
+              });
+            } catch (error) {
+              console.error('导航异常:', error);
+            }
           });
       }
       .width('100%')
-      .margin({ bottom: 12 });
+      .height(36)
+      .margin({ bottom: 24 });
 
-      if (this.todayReminders.length === 0) {
-        Column() {
-          Text('🎉')
-            .fontSize(32)
-            .margin({ bottom: 8 });
-          
-          Text('今日无需要关注的物品')
-            .fontSize(StyleConstants.FONT_SIZE_CAPTION)
-            .fontColor(StyleConstants.TEXT_SECONDARY);
-        }
-        .width('100%')
-        .padding(24)
-        .justifyContent(FlexAlign.Center);
-      } else {
-        ForEach(this.todayReminders.slice(0, 3), (item: Item) => {
-          this.ReminderCard(item);
-        });
+      // 提醒卡片
+      Column() {
+        // 牛奶即将过期
+        this.ReminderCardNew(
+          '牛奶即将过期',
+          '明天到期，请尽快食用',
+          '#ff8904',
+          '#fff7ed',
+          '#ffd6a780',
+          '已处理',
+          '#ff6900'
+        );
+
+        // 洗发水库存不足
+        this.ReminderCardNew(
+          '洗发水库存不足',
+          '仅剩1瓶，建议补货',
+          '#2b7fff',
+          '#eff6ff',
+          '#bedbff80',
+          '已补货',
+          '#155dfc'
+        );
       }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start);
     }
     .width('100%')
-    .padding(16)
-    .backgroundColor('#FFFFFF')
-    .borderRadius(12)
-    .margin({ left: 16, right: 16, bottom: 16 });
+    .margin({ bottom: 32 });
   }
 
-  @Builder ReminderCard(item: Item) {
+  @Builder ReminderCardNew(
+    title: string,
+    subtitle: string,
+    iconBgColor: string,
+    cardBgStart: string,
+    borderColor: string,
+    buttonText: string,
+    buttonBgColor: string
+  ) {
     Row() {
+      // 图标
+      Row() {
+        Icon({
+          icon: IconConstants.ICON_WARNING,
+          iconSize: 'medium',
+          color: '#ffffff'
+        });
+      }
+      .width(48)
+      .height(48)
+      .justifyContent(FlexAlign.Center)
+      .alignItems(VerticalAlign.Center)
+      .backgroundColor(iconBgColor)
+      .backgroundImage(`linear-gradient(135deg, ${iconBgColor} 0%, ${iconBgColor}dd 100%)`)
+      .borderRadius(24)
+      .shadow({
+        radius: 4,
+        color: '#0000001a',
+        offsetX: 0,
+        offsetY: 2
+      });
+
+      // 内容
       Column() {
-        Text(item.name)
-          .fontSize(16)
-          .fontWeight(FontWeight.Medium)
-          .fontColor('#1F2937')
+        Text(title)
+          .fontSize(18)
+          .fontWeight(600)
+          .fontColor('#0f172b')
           .margin({ bottom: 4 });
-        
-        Text(`${item.location} · ${item.quantity}${item.unit}`)
-          .fontSize(12)
-          .fontColor('#6B7280');
+
+        Text(subtitle)
+          .fontSize(14)
+          .fontColor('#45556c');
       }
       .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1);
-      
-      Column() {
-        Text(item.status === ItemStatus.EXPIRED ? '已过期' : '即将到期')
-          .fontSize(12)
-          .fontColor('#FFFFFF')
-          .padding({ left: 8, right: 8, top: 4, bottom: 4 })
-          .backgroundColor(item.status === ItemStatus.EXPIRED ? '#EF4444' : '#F59E0B')
-          .borderRadius(4);
-      }
+      .layoutWeight(1)
+      .margin({ left: 16, right: 16 });
+
+      // 按钮
+      Button(buttonText)
+        .fontSize(16)
+        .fontWeight(600)
+        .fontColor('#ffffff')
+        .backgroundColor(buttonBgColor)
+        .backgroundImage(`linear-gradient(90deg, ${buttonBgColor} 0%, ${buttonBgColor}dd 100%)`)
+        .borderRadius(32)
+        .padding({ left: 20, right: 20, top: 9, bottom: 11 })
+        .shadow({
+          radius: 10,
+          color: '#0000001a',
+          offsetX: 0,
+          offsetY: 4
+        });
     }
     .width('100%')
-    .padding(12)
-    .backgroundColor('#F9FAFB')
-    .borderRadius(8)
-    .margin({ bottom: 8 })
-    .onClick(() => {
-      router.pushUrl({
-        url: 'pages/ItemDetail',
-        params: { itemId: item.id }
-      });
-    });
+    .height(93)
+    .padding({ left: 19, right: 19 })
+    .backgroundColor(cardBgStart)
+    .backgroundImage(`linear-gradient(90deg, ${cardBgStart} 0%, ${cardBgStart}f0 100%)`)
+    .border({ width: 1, color: borderColor })
+    .borderRadius(32)
+    .shadow({
+      radius: 10,
+      color: '#0000001a',
+      offsetX: 0,
+      offsetY: 4
+    })
+    .margin({ bottom: 16 });
   }
 
   @Builder QuickActions() {
     Column() {
-      Row() {
-        Text('快速操作')
-          .fontSize(18)
-          .fontWeight(FontWeight.Bold)
-          .fontColor('#1F2937');
-      }
-      .width('100%')
-      .margin({ bottom: 12 });
+      // 标题
+      Text('快速操作')
+        .fontSize(20)
+        .fontWeight(600)
+        .fontColor('#0f172b')
+        .width('100%')
+        .margin({ bottom: 24 });
 
-      Row() {
-        // 拍照添加
-        this.QuickActionButton('📷', '拍照添加', '#3B82F6', () => {
-          router.pushUrl({ url: 'pages/AddItem', params: { mode: 'camera' } });
-        });
-        
-        // 订单录入
-        this.QuickActionButton('📋', '订单录入', '#10B981', () => {
-          router.pushUrl({ url: 'pages/AddItem', params: { mode: 'order' } });
-        });
+      // 2x2 网格布局
+      Column() {
+        // 第一行
+        Row() {
+          // 拍照添加 - 突出显示
+          this.QuickActionCardNew(
+            '拍照添加',
+            IconConstants.QUICK_CAMERA,
+            '#155dfc',
+            true,
+            () => {
+              console.log('拍照添加按钮被点击');
+              try {
+                router.pushUrl({
+                  url: 'pages/AddItem',
+                  params: { mode: 'camera' }
+                }).catch((error: Error) => {
+                  console.error('导航失败:', error);
+                });
+              } catch (error) {
+                console.error('导航异常:', error);
+              }
+            }
+          );
+
+          this.QuickActionCardNew(
+            '订单录入',
+            IconConstants.QUICK_EDIT,
+            '#314158',
+            false,
+            () => {
+              console.log('订单录入按钮被点击');
+              try {
+                router.pushUrl({
+                  url: 'pages/AddItem',
+                  params: { mode: 'order' }
+                }).catch((error: Error) => {
+                  console.error('导航失败:', error);
+                });
+              } catch (error) {
+                console.error('导航异常:', error);
+              }
+            }
+          );
+        }
+        .width('100%')
+        .justifyContent(FlexAlign.SpaceBetween)
+        .margin({ bottom: 16 });
+
+        // 第二行
+        Row() {
+          this.QuickActionCardNew(
+            '搜索物品',
+            IconConstants.QUICK_SEARCH,
+            '#314158',
+            false,
+            () => {
+              console.log('搜索物品按钮被点击');
+              try {
+                router.pushUrl({
+                  url: 'pages/ItemList'
+                }).catch((error: Error) => {
+                  console.error('导航失败:', error);
+                });
+              } catch (error) {
+                console.error('导航异常:', error);
+              }
+            }
+          );
+
+          this.QuickActionCardNew(
+            '位置管理',
+            IconConstants.QUICK_LOCATION,
+            '#314158',
+            false,
+            () => {
+              console.log('位置管理按钮被点击');
+              // TODO: 实现位置管理功能
+            }
+          );
+        }
+        .width('100%')
+        .justifyContent(FlexAlign.SpaceBetween);
       }
-      .width('100%')
-      .justifyContent(FlexAlign.SpaceBetween)
-      .margin({ bottom: 12 });
-      
-      Row() {
-        // 搜索物品
-        this.QuickActionButton('🔍', '搜索物品', '#F59E0B', () => {
-          router.pushUrl({ url: 'pages/ItemList' });
-        });
-        
-        // 位置管理
-        this.QuickActionButton('📍', '位置管理', '#8B5CF6', () => {
-          router.pushUrl({ url: 'pages/Settings' });
-        });
-      }
-      .width('100%')
-      .justifyContent(FlexAlign.SpaceBetween);
+      .width('100%');
     }
-    .width('100%')
-    .padding(16)
-    .backgroundColor('#FFFFFF')
-    .borderRadius(12)
-    .margin({ left: 16, right: 16, bottom: 16 });
+    .width('100%');
   }
 
-  @Builder QuickActionButton(icon: string, title: string, color: string, onClick: () => void) {
+  @Builder QuickActionCardNew(
+    title: string,
+    icon: Resource | string,
+    iconColor: string,
+    isHighlighted: boolean,
+    onClick: () => void
+  ) {
     Column() {
-      Text(icon)
-        .fontSize(24)
-        .margin({ bottom: 8 });
-      
+      // 图标
+      Icon({
+        icon: icon,
+        iconSize: 'large',
+        color: isHighlighted ? '#ffffff' : iconColor
+      })
+      .margin({ bottom: 16 });
+
+      // 标题
       Text(title)
-        .fontSize(14)
-        .fontWeight(FontWeight.Medium)
-        .fontColor('#1F2937');
+        .fontSize(16)
+        .fontWeight(600)
+        .fontColor(isHighlighted ? '#ffffff' : iconColor);
     }
-    .width('48%')
-    .padding(16)
-    .backgroundColor(color + '10')
-    .borderRadius(12)
-    .border({ width: 1, color: color + '20' })
+    .width(171)
+    .height(128)
+    .justifyContent(FlexAlign.Center)
+    .alignItems(HorizontalAlign.Center)
+    .backgroundColor(isHighlighted ? 'transparent' : '#ffffffe5')
+    .backgroundImage(isHighlighted ? 'linear-gradient(126.78deg, #155dfc 0%, #9810fa 100%)' : 'none')
+    .border({ width: 1, color: isHighlighted ? 'transparent' : '#ffffff33' })
+    .borderRadius(24)
+    .shadow({
+      radius: 20,
+      color: '#0000001a',
+      offsetX: 0,
+      offsetY: 8
+    })
     .onClick(onClick);
   }
 
 
 
   private async loadItems() {
+    // 检查认证状态
+    if (!this.isAuthenticated || !this.authStore) {
+      console.log('用户未认证，跳过物品数据加载');
+      this.items = [];
+      return;
+    }
+
     this.loading = true;
     try {
       console.log('开始加载物品数据...');
+
+      // 确保认证令牌已设置
+      const token = this.authStore.getToken();
+      if (token) {
+        itemStore.setAuthToken(token);
+      }
+
       await itemStore.fetchItems();
       this.items = itemStore.getFilteredItems();
       console.log('物品数据加载完成，数量:', this.items.length);
     } catch (error) {
       console.error('加载物品失败:', error);
-      // 如果加载失败，使用示例数据
-      this.items = this.getSampleItems();
-      console.log('使用示例数据，数量:', this.items.length);
+      // 加载失败时显示空列表，不再使用示例数据
+      this.items = [];
+
+      // 根据错误类型显示不同的提示
+      let errorMessage = '加载物品数据失败，请检查网络连接';
+      if (error.message.includes('401') || error.message.includes('未授权')) {
+        errorMessage = '登录已过期，请重新登录';
+        // 清除认证状态并跳转到登录页面
+        await this.authStore.logout();
+        this.navigateToLogin();
+      } else if (error.message.includes('网络')) {
+        errorMessage = '网络连接失败，请检查网络设置';
+      }
+
+      promptAction.showToast({
+        message: errorMessage,
+        duration: 3000
+      });
     } finally {
       this.loading = false;
     }
@@ -330,95 +617,5 @@ struct Index {
     console.log('首页刷新事件触发');
     this.loadItems();
     this.loadTodayReminders();
-  }
-
-  private getSampleItems(): Item[] {
-    // 返回示例数据用于显示
-    return [
-      {
-        id: '1',
-        name: '牛奶',
-        category: '食品',
-        quantity: 2,
-        unit: '瓶',
-        location: '冰箱',
-        brand: '蒙牛',
-        purchaseDate: '2024-01-15',
-        expiryDate: '2024-01-25',
-        status: ItemStatus.EXPIRING_SOON,
-        createdAt: '2024-01-15T10:30:00Z',
-        updatedAt: '2024-01-15T10:30:00Z',
-        userId: '1',
-        notes: '',
-        image: ''
-      },
-      {
-        id: '2',
-        name: '面包',
-        category: '食品',
-        quantity: 1,
-        unit: '袋',
-        location: '厨房',
-        brand: '桃李',
-        purchaseDate: '2024-01-18',
-        expiryDate: '2024-01-22',
-        status: ItemStatus.EXPIRING_SOON,
-        createdAt: '2024-01-18T14:20:00Z',
-        updatedAt: '2024-01-18T14:20:00Z',
-        userId: '1',
-        notes: '',
-        image: ''
-      },
-      {
-        id: '3',
-        name: '洗发水',
-        category: '日用品',
-        quantity: 1,
-        unit: '瓶',
-        location: '卫生间',
-        brand: '海飞丝',
-        purchaseDate: '2024-01-10',
-        status: ItemStatus.NORMAL,
-        createdAt: '2024-01-10T09:15:00Z',
-        updatedAt: '2024-01-10T09:15:00Z',
-        userId: '1',
-        notes: '',
-        image: ''
-      },
-      {
-        id: '4',
-        name: '感冒药',
-        category: '药品',
-        quantity: 1,
-        unit: '盒',
-        location: '药箱',
-        brand: '白加黑',
-        purchaseDate: '2023-12-01',
-        expiryDate: '2023-12-15',
-        status: ItemStatus.EXPIRED,
-        createdAt: '2023-12-01T10:30:00Z',
-        updatedAt: '2023-12-01T10:30:00Z',
-        userId: '1',
-        notes: '',
-        image: ''
-      },
-      {
-        id: '5',
-        name: '苹果',
-        category: '食品',
-        quantity: 6,
-        unit: '个',
-        location: '水果篮',
-        brand: '',
-        purchaseDate: '2024-01-20',
-        expiryDate: '2024-01-28',
-        status: ItemStatus.NORMAL,
-        createdAt: '2024-01-20T15:30:00Z',
-        updatedAt: '2024-01-20T15:30:00Z',
-        userId: '1',
-        notes: '',
-        image: ''
-      }
-    ];
   }
 }

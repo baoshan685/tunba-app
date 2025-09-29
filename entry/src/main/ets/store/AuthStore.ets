@@ -43,28 +43,63 @@ export class AuthStore {
   async login(credentials: LoginRequest): Promise<void> {
     this.loading = true;
     this.error = null;
-    
+
     try {
-      const response = await authAPI.login(credentials);
-      const responseData = response.data as Object;
-      const user = (responseData as LoginResponse).user;
-      const token = (responseData as LoginResponse).token;
-      const refreshToken = (responseData as LoginResponse).refreshToken;
+      console.log('AuthStore: 开始登录，凭据:', { email: credentials.email, password: '***' });
       
+      const response = await authAPI.login(credentials);
+      console.log('AuthStore: API响应状态:', response.success);
+      console.log('AuthStore: API响应数据:', response.data);
+
+      if (!response.success || !response.data) {
+        throw new Error('登录响应格式错误');
+      }
+
+      const responseData = response.data as Object;
+      const loginResponse = responseData as LoginResponse;
+
+      // 确保数据完整性
+      const user = loginResponse.user;
+      const token = loginResponse.token;
+      const refreshToken = loginResponse.refreshToken;
+
+      console.log('AuthStore: 登录成功，用户信息:', user);
+      console.log('AuthStore: Token长度:', token ? token.length : 0);
+      console.log('AuthStore: 用户对象类型:', typeof user);
+      console.log('AuthStore: 用户对象键:', user ? '已设置' : '未设置');
+
+      // 验证用户数据完整性
+      if (!user || !user.id || !user.username || !user.email) {
+        console.error('AuthStore: 用户数据不完整:', user);
+        throw new Error('用户数据不完整');
+      }
+
+      // 验证token
+      if (!token || token.length < 10) {
+        console.error('AuthStore: Token无效:', token);
+        throw new Error('认证令牌无效');
+      }
+
       this.user = user;
       this.token = token;
       this.refreshToken = refreshToken;
-      
-      // 保存到本地存储
-      await this.storageService.putObject('user', user);
-      await this.storageService.put('token', token);
-      await this.storageService.put('refreshToken', refreshToken);
+
+      console.log('AuthStore: 用户信息已设置到内存状态');
+
+      // 保存到本地存储（使用与AuthAPIService一致的键名）
+      await this.storageService.putObject('user_info', user);
+      await this.storageService.put('auth_token', token);
+      await this.storageService.put('refresh_token', refreshToken);
+
+      console.log('AuthStore: 用户信息已保存到本地存储');
+      console.log('AuthStore: 登录流程完成，当前认证状态:', this.isAuthenticated());
       
       this.loading = false;
     } catch (error) {
       this.error = '登录失败';
       this.loading = false;
-      throw new Error('登录失败');
+      console.error('AuthStore: 登录失败:', error);
+      throw new Error(error instanceof Error ? error.message : '登录失败');
     }
   }
 
@@ -78,7 +113,7 @@ export class AuthStore {
       // 注册成功后自动登录
       const registerData = userData as RegisterRequest;
       await this.login({
-        username: registerData.username,
+        email: registerData.email,
         password: registerData.password
       });
     } catch (error) {
@@ -94,30 +129,63 @@ export class AuthStore {
     this.token = null;
     this.refreshToken = null;
     
-    // 清除本地存储
-    await this.storageService.delete('user');
-    await this.storageService.delete('token');
-    await this.storageService.delete('refreshToken');
+    // 清除本地存储（使用与AuthAPIService一致的键名）
+    await this.storageService.delete('user_info');
+    await this.storageService.delete('auth_token');
+    await this.storageService.delete('refresh_token');
   }
 
   // 从本地存储恢复会话
   async restoreSession(): Promise<void> {
     try {
-      const user = await this.storageService.getObject<User>('user');
-      const token = await this.storageService.get('token');
-      const refreshToken = await this.storageService.get('refreshToken');
-      
+      const user = await this.storageService.getObject<User>('user_info');
+      const token = await this.storageService.get('auth_token');
+      const refreshToken = await this.storageService.get('refresh_token');
+
+      console.log('AuthStore: 尝试恢复会话，本地用户信息:', user);
+      console.log('AuthStore: 本地Token存在:', !!token);
+
       if (user && token) {
+        // 先设置基本状态
         this.user = user;
         this.token = token;
         this.refreshToken = refreshToken;
-        
-        // 验证token是否有效
-        await this.getCurrentUser();
+
+        console.log('AuthStore: 会话恢复成功，验证token有效性...');
+
+        try {
+          // 验证token是否有效，并获取最新用户信息
+          await this.getCurrentUser();
+          console.log('AuthStore: Token验证成功，用户信息已更新');
+        } catch (error) {
+          console.warn('AuthStore: Token验证失败，尝试刷新Token...');
+
+          // 如果当前token失效，尝试刷新
+          if (refreshToken) {
+            try {
+              await this.refreshTokenSession();
+              console.log('AuthStore: Token刷新成功');
+            } catch (refreshError) {
+              console.error('AuthStore: Token刷新失败:', refreshError);
+              // 如果刷新也失败，清除登录状态
+              await this.logout();
+              throw new Error('会话已过期，请重新登录');
+            }
+          } else {
+            // 没有refresh token，直接清除登录状态
+            await this.logout();
+            throw new Error('会话已过期，请重新登录');
+          }
+        }
+      } else {
+        console.log('AuthStore: 本地未找到有效的用户信息或令牌');
+        // 清除可能的不完整数据
+        await this.logout();
       }
     } catch (error) {
-      console.error('恢复会话失败:', error);
+      console.error('AuthStore: 恢复会话失败:', error);
       await this.logout();
+      throw new Error(error instanceof Error ? error.message : String(error));
     }
   }
 
@@ -127,10 +195,15 @@ export class AuthStore {
 
     try {
       const response = await authAPI.getCurrentUser(this.token);
-      this.user = (response.data as Object) as User;
+      const userData = (response.data as Object) as User;
+
+      console.log('AuthStore: 获取到最新用户信息:', userData);
+
+      this.user = userData;
 
       // 更新本地存储
-      await this.storageService.putObject('user', this.user);
+      await this.storageService.putObject('user_info', this.user);
+      console.log('AuthStore: 用户信息已更新到本地存储');
     } catch (error) {
       console.error('获取用户信息失败:', error);
       // token可能已过期，尝试刷新
@@ -150,7 +223,7 @@ export class AuthStore {
 
       // 更新本地存储
       if (this.token) {
-        await this.storageService.put('token', this.token);
+        await this.storageService.put('auth_token', this.token);
       }
     } catch (error) {
       console.error('刷新token失败:', error);
@@ -171,7 +244,7 @@ export class AuthStore {
         updatedAt: this.user.updatedAt
       };
       this.user = newUser;
-      this.storageService.putObject('user', this.user);
+      this.storageService.putObject('user_info', this.user);
     }
   }
 
@@ -181,7 +254,23 @@ export class AuthStore {
   }
 }
 
+// 全局单例实例
+let globalAuthStore: AuthStore | null = null;
+
 // 导出工厂函数
 export function createAuthStore(storageService: StorageService): AuthStore {
-  return new AuthStore(storageService);
+  if (!globalAuthStore) {
+    globalAuthStore = new AuthStore(storageService);
+  }
+  return globalAuthStore;
+}
+
+// 获取全局实例
+export function getGlobalAuthStore(): AuthStore | null {
+  return globalAuthStore;
+}
+
+// 清除全局实例（用于测试或重置）
+export function clearGlobalAuthStore(): void {
+  globalAuthStore = null;
 }

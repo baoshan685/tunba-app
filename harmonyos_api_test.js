@@ -5,8 +5,8 @@
  * 测试与后端API的连接状态
  */
 
-const https = require('https');
-const http = require('http');
+import https from 'https';
+import http from 'http';
 
 // 配置
 const CONFIG = {
@@ -275,8 +275,4 @@ async function runTests() {
 }
 
 // 运行测试
-if (require.main === module) {
-  runTests().catch(console.error);
-}
-
-module.exports = { runTests, testEndpoint, CONFIG };
+runTests().catch(console.error);

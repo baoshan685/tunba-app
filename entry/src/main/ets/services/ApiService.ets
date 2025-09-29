@@ -2,6 +2,7 @@ import { ItemStatus, Item, ItemFilter, ItemsResponse, ApiResponse, LoginRequest,
 import http from '@ohos.net.http';
 import { RequestOptions } from '../models/RequestOptions';
 import { HeaderOptions } from '../models/HeaderOptions';
+import { APIConfig } from './APIConfig';
 
 // 将HTTP方法字符串转换为枚举值
 function getHttpMethod(method: string): http.RequestMethod {
@@ -26,8 +27,8 @@ function getHttpMethod(method: string): http.RequestMethod {
 }
 
 // API基础配置
-const API_BASE_URL = 'http://localhost:3000/api';
-const TIMEOUT = 10000;
+const API_BASE_URL = APIConfig.getAPIBaseURL();
+const TIMEOUT = APIConfig.TIMEOUT.REQUEST;
 
 // API接口定义
 export interface ItemsAPI {
@@ -73,8 +74,8 @@ async function request<T>(method: string, endpoint: string, data?: Object, token
   const options: RequestOptions = {
     method: httpMethod,
     header: header,
-    connectTimeout: TIMEOUT,
-    readTimeout: TIMEOUT
+    connectTimeout: APIConfig.TIMEOUT.CONNECT,
+    readTimeout: APIConfig.TIMEOUT.REQUEST
   };
 
   if (data && (httpMethod === http.RequestMethod.POST || httpMethod === http.RequestMethod.PUT)) {
@@ -82,17 +83,89 @@ async function request<T>(method: string, endpoint: string, data?: Object, token
   }
 
   try {
-    const response = await httpClient.request(url, options);
-    const responseData: ApiResponse<T> = JSON.parse(response.result as string);
+    console.log(`🚀 API请求: ${method} ${url}`);
+    console.log('📋 请求头:', JSON.stringify(header));
+    if (token) {
+      console.log(`🔑 认证令牌: ${token.substring(0, 20)}... (长度: ${token.length})`);
+    }
+    if (data) {
+      console.log('📦 请求数据:', JSON.stringify(data));
+    }
 
+    const response = await httpClient.request(url, options);
+    console.log(`📡 响应状态码: ${response.responseCode}`);
+    console.log('📄 响应内容:', response.result);
+
+    // 处理HTTP响应
     if (response.responseCode === 200) {
-      return responseData;
+      const resultText = response.result as string;
+      console.log('✅ API响应原始数据:', resultText);
+
+      let responseData: Object;
+      try {
+        responseData = JSON.parse(resultText);
+        console.log('🔍 API响应解析后数据:', responseData);
+      } catch (parseError) {
+        console.error('❌ 解析API响应失败:', parseError);
+        console.error('❌ 响应内容:', resultText);
+        throw new Error('API响应格式错误');
+      }
+
+      // 兼容多种响应格式
+      // 格式1: {success: true, data: {...}, message: "..."}
+      const responseObj = responseData as Record<string, Object>;
+      if (responseObj.success !== undefined && responseObj.data !== undefined) {
+        console.log(`📊 API响应格式1: success=${responseObj.success}, data类型=${typeof responseObj.data}`);
+        if (responseObj.success) {
+          return responseData as ApiResponse<T>;
+        } else {
+          throw new Error(String(responseObj.message) || 'API返回业务错误');
+        }
+      }
+      // 格式2: 直接返回数据数组或对象 {items: [...]} 或 {...}
+      else if (responseObj.items !== undefined || Array.isArray(responseData)) {
+        console.log(`📊 API响应格式2: 直接数据或包含items字段`);
+        // 包装成统一格式
+        return {
+          success: true,
+          data: responseData,
+          message: '操作成功'
+        } as ApiResponse<T>;
+      }
+      // 格式3: 其他情况
+      else {
+        console.warn('⚠️ API响应格式不标准，尝试适配:', responseData);
+        return {
+          success: true,
+          data: responseData,
+          message: '操作成功'
+        } as ApiResponse<T>;
+      }
+    } else if (response.responseCode === 401) {
+      console.error('🔒 认证失败 (401): 需要重新登录');
+      throw new Error('认证失败，请重新登录');
+    } else if (response.responseCode === 403) {
+      console.error('🚫 权限不足 (403): 用户无权访问此资源');
+      throw new Error('权限不足');
+    } else if (response.responseCode === 404) {
+      console.error('🔍 资源不存在 (404): 请求的API端点不存在');
+      throw new Error('资源不存在');
+    } else if (response.responseCode === 422) {
+      console.error('📝 请求参数错误 (422): 请求数据格式或内容有误');
+      throw new Error('请求参数错误');
+    } else if (response.responseCode === 500) {
+      console.error('💥 服务器内部错误 (500): 后端服务出现问题');
+      throw new Error('服务器内部错误');
+    } else if (response.responseCode === -1) {
+      console.error('🌐 网络连接失败 (-1): 无法连接到服务器');
+      throw new Error('网络连接失败，请检查网络设置');
     } else {
-      throw new Error(responseData.message || '请求失败');
+      console.error(`❓ 未处理的HTTP状态码: ${response.responseCode}`);
+      throw new Error(`HTTP ${response.responseCode}: 请求失败`);
     }
   } catch (error) {
-    console.error('API请求失败:', error);
-    throw new Error('API请求失败');
+    console.error('💥 API请求失败:', error);
+    throw new Error(error instanceof Error ? error.message : 'API请求失败');
   }
 }
 
@@ -143,6 +216,8 @@ export class AuthServiceImpl implements AuthAPI {
 
   getCurrentUser(token: string): Promise<ApiResponse<Object>> {
     const endpoint = '/auth/me';
+    console.log('AuthServiceImpl: 请求当前用户信息，endpoint:', endpoint);
+    console.log('AuthServiceImpl: 使用的token:', token ? token.substring(0, 20) + '...' : 'null');
     return request<Object>('GET', endpoint, undefined, token);
   }
 
