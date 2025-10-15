@@ -1,0 +1,208 @@
+{
+  "timestamp": "2025-09-30T14:38:42.297Z",
+  "environment": "mock",
+  "results": {
+    "status": null,
+    "itemRecognition": {
+      "success": true,
+      "data": {
+        "items": [
+          {
+            "name": "苹果",
+            "category": "水果",
+            "confidence": 0.95,
+            "attributes": {
+              "color": "红色",
+              "size": "中等",
+              "quality": "新鲜"
+            },
+            "boundingBox": {
+              "x": 100,
+              "y": 100,
+              "width": 200,
+              "height": 200
+            }
+          },
+          {
+            "name": "香蕉",
+            "category": "水果",
+            "confidence": 0.87,
+            "attributes": {
+              "color": "黄色",
+              "size": "大",
+              "quality": "成熟"
+            },
+            "boundingBox": {
+              "x": 300,
+              "y": 150,
+              "width": 180,
+              "height": 120
+            }
+          }
+        ],
+        "processingTime": 1.23,
+        "model": "object-detection-v2.1"
+      }
+    },
+    "orderRecognition": {
+      "success": true,
+      "data": {
+        "order": {
+          "shopName": "永辉超市",
+          "date": "2025-09-30",
+          "totalAmount": 58.5,
+          "items": [
+            {
+              "name": "苹果",
+              "quantity": 2,
+              "unit": "kg",
+              "price": 12.8,
+              "category": "水果"
+            },
+            {
+              "name": "香蕉",
+              "quantity": 1.5,
+              "unit": "kg",
+              "price": 9.9,
+              "category": "水果"
+            },
+            {
+              "name": "牛奶",
+              "quantity": 2,
+              "unit": "盒",
+              "price": 18.5,
+              "category": "乳制品"
+            }
+          ]
+        },
+        "processingTime": 2.15,
+        "model": "ocr-v1.5"
+      }
+    },
+    "batchRecognition": [
+      {
+        "success": true,
+        "data": {
+          "items": [
+            {
+              "name": "苹果",
+              "category": "水果",
+              "confidence": 0.95,
+              "attributes": {
+                "color": "红色",
+                "size": "中等",
+                "quality": "新鲜"
+              },
+              "boundingBox": {
+                "x": 100,
+                "y": 100,
+                "width": 200,
+                "height": 200
+              }
+            },
+            {
+              "name": "香蕉",
+              "category": "水果",
+              "confidence": 0.87,
+              "attributes": {
+                "color": "黄色",
+                "size": "大",
+                "quality": "成熟"
+              },
+              "boundingBox": {
+                "x": 300,
+                "y": 150,
+                "width": 180,
+                "height": 120
+              }
+            }
+          ],
+          "processingTime": 1.23,
+          "model": "object-detection-v2.1"
+        }
+      },
+      {
+        "success": true,
+        "data": {
+          "items": [
+            {
+              "name": "苹果",
+              "category": "水果",
+              "confidence": 0.95,
+              "attributes": {
+                "color": "红色",
+                "size": "中等",
+                "quality": "新鲜"
+              },
+              "boundingBox": {
+                "x": 100,
+                "y": 100,
+                "width": 200,
+                "height": 200
+              }
+            },
+            {
+              "name": "香蕉",
+              "category": "水果",
+              "confidence": 0.87,
+              "attributes": {
+                "color": "黄色",
+                "size": "大",
+                "quality": "成熟"
+              },
+              "boundingBox": {
+                "x": 300,
+                "y": 150,
+                "width": 180,
+                "height": 120
+              }
+            }
+          ],
+          "processingTime": 1.23,
+          "model": "object-detection-v2.1"
+        }
+      },
+      {
+        "success": true,
+        "data": {
+          "items": [
+            {
+              "name": "苹果",
+              "category": "水果",
+              "confidence": 0.95,
+              "attributes": {
+                "color": "红色",
+                "size": "中等",
+                "quality": "新鲜"
+              },
+              "boundingBox": {
+                "x": 100,
+                "y": 100,
+                "width": 200,
+                "height": 200
+              }
+            },
+            {
+              "name": "香蕉",
+              "category": "水果",
+              "confidence": 0.87,
+              "attributes": {
+                "color": "黄色",
+                "size": "大",
+                "quality": "成熟"
+              },
+              "boundingBox": {
+                "x": 300,
+                "y": 150,
+                "width": 180,
+                "height": 120
+              }
+            }
+          ],
+          "processingTime": 1.23,
+          "model": "object-detection-v2.1"
+        }
+      }
+    ]
+  }
+}

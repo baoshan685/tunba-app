@@ -20,9 +20,21 @@ export interface ErrorInfo {
   code: string;
   message: string;
   userMessage: string;
-  details?: any;
+  details?: Record<string, Object>;
   timestamp: string;
   stack?: string;
+}
+
+export interface HandleErrorResult {
+  errorInfo: ErrorInfo;
+  shouldRetry: boolean;
+  shouldLogout: boolean;
+}
+
+export interface UserToast {
+  message: string;
+  duration: number;
+  isError: boolean;
 }
 
 export class ErrorHandler {
@@ -111,23 +123,17 @@ export class ErrorHandler {
   // 创建错误信息对象
   static createErrorInfo(error: Error | string, context?: string): ErrorInfo {
     const errorObj = typeof error === 'string' ? new Error(error) : error;
-    const errorType = this.classifyError(errorObj);
+    const errorType = ErrorHandler.classifyError(errorObj);
     const timestamp = new Date().toISOString();
 
-    const errorInfo: ErrorInfo = {
+    return {
       type: errorType,
-      code: this.getErrorCode(errorType),
+      code: ErrorHandler.getErrorCode(errorType),
       message: errorObj.message,
-      userMessage: this.getUserMessage(errorType, errorObj.message),
+      userMessage: ErrorHandler.getUserMessage(errorType, errorObj.message),
       timestamp,
-      stack: errorObj.stack,
+      stack: errorObj.stack
     };
-
-    if (context) {
-      errorInfo.details = { context };
-    }
-
-    return errorInfo;
   }
 
   // 获取错误代码
@@ -152,7 +158,7 @@ export class ErrorHandler {
 
   // 记录错误
   static logError(error: Error | string, tag: string = 'ErrorHandler', context?: string): ErrorInfo {
-    const errorInfo = this.createErrorInfo(error, context);
+    const errorInfo = ErrorHandler.createErrorInfo(error, context);
 
     Log.error(tag, `错误类型: ${errorInfo.type}, 错误代码: ${errorInfo.code}`);
     Log.error(tag, `错误消息: ${errorInfo.message}`);
@@ -170,12 +176,8 @@ export class ErrorHandler {
   }
 
   // 处理错误并返回是否需要重试
-  static handleError(error: Error | string, tag: string = 'ErrorHandler'): {
-    errorInfo: ErrorInfo;
-    shouldRetry: boolean;
-    shouldLogout: boolean;
-  } {
-    const errorInfo = this.logError(error, tag);
+  static handleError(error: Error | string, tag: string = 'ErrorHandler'): HandleErrorResult {
+    const errorInfo = ErrorHandler.logError(error, tag);
 
     let shouldRetry = false;
     let shouldLogout = false;
@@ -232,7 +234,7 @@ export class ErrorHandler {
         // 延迟后重试
         const delay = delayMs * attempt; // 递增延迟
         Log.info(tag, `等待 ${delay}ms 后重试...`);
-        await this.delay(delay);
+        await ErrorHandler.delay(delay);
       }
     }
 
@@ -246,17 +248,13 @@ export class ErrorHandler {
 
   // 检查是否需要导航到登录页
   static shouldNavigateToLogin(error: Error | string): boolean {
-    const errorType = this.classifyError(error);
+    const errorType = ErrorHandler.classifyError(error);
     return errorType === ErrorType.AUTH_ERROR;
   }
 
   // 创建用户友好的提示
-  static createUserToast(error: Error | string): {
-    message: string;
-    duration: number;
-    isError: boolean;
-  } {
-    const errorInfo = this.createErrorInfo(error);
+  static createUserToast(error: Error | string): UserToast {
+    const errorInfo = ErrorHandler.createErrorInfo(error);
 
     return {
       message: errorInfo.userMessage,

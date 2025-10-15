@@ -54,6 +54,10 @@ export interface AIOrderItem {
   quantity: number;
   unit: string;
   confidence: number;
+  productionDate?: string;
+  expiryDate?: string;
+  shelfLife?: number;
+  shelfLifeUnit?: string;
 }
 
 // AI服务状态响应

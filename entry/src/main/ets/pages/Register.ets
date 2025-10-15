@@ -2,7 +2,8 @@ import router from '@ohos.router';
 import { createAuthStore, AuthStore } from '../store/AuthStore';
 import { StorageService } from '../services/StorageService';
 import { StyleConstants } from '../common/StyleConstants';
-import { IconConstants } from '../common/IconConstants';
+import { ModernIconConstants } from "../common/ModernIconConstants";
+import { CompatibleIcon } from "../components/CompatibleIcon";
 import { Icon } from '../components/IconComponents';
 
 interface RegisterFormData {
@@ -45,11 +46,9 @@ struct Register {
       // 顶部装饰
       Column() {
         Row() {
-          Icon({
-            icon: IconConstants.USER_REGISTER,
-            iconSize: 'xlarge',
-            color: StyleConstants.PRIMARY_COLOR
-          })
+          Text('👤')
+            .fontSize(28)
+            .fontColor(StyleConstants.PRIMARY_COLOR)
           .margin({ bottom: 16 });
         }
 
@@ -238,11 +237,9 @@ struct Register {
             .layoutWeight(1);
 
           Button() {
-            Icon({
-              icon: IconConstants.ICON_INFO,
-              iconSize: 'medium',
-              color: this.getPasswordVisibility(label) ? StyleConstants.PRIMARY_COLOR : '#9CA3AF'
-            });
+            Text(this.getPasswordVisibility(label) ? '👁️' : '👁️‍🗨️')
+              .fontSize(20)
+              .fontColor(this.getPasswordVisibility(label) ? StyleConstants.PRIMARY_COLOR : '#9CA3AF')
           }
           .backgroundColor('transparent')
           .padding(8)

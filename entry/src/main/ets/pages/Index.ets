@@ -11,7 +11,7 @@ import { createAuthStore, AuthStore } from '../store/AuthStore';
 import { StorageService } from '../services/StorageService';
 import { Context } from '@kit.AbilityKit';
 import promptAction from '@ohos.prompt';
-import { IconConstants } from '../common/IconConstants';
+import { ModernIconConstants } from '../common/ModernIconConstants';
 
 @Entry
 @Component
@@ -145,8 +145,7 @@ struct Index {
         .scrollBar(BarState.Off);
       }
       .layoutWeight(1)
-      .backgroundColor('#f8fafc')
-      .backgroundImage('linear-gradient(158.92deg, #f8fafc 0%, #eff6ff4d 100%)');
+      .backgroundColor('#f8fafc');
 
       // 底部Tab导航
       TabBar();
@@ -159,25 +158,24 @@ struct Index {
     Row() {
       Column() {
         Text('我的家')
-          .fontSize(24)
-          .fontWeight(600)
+          .fontSize(32)
+          .fontWeight(700)
           .fontColor('#0f172b')
-          .margin({ bottom: 2 });
+          .margin({ bottom: 8 });
 
         Text('智能管理你的物品')
           .fontSize(14)
-          .fontColor('#45556c');
+          .fontWeight(500)
+          .fontColor('#6b7280');
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1);
 
       // 用户头像按钮
       Button() {
-        Icon({
-          icon: IconConstants.ICON_USER,
-          iconSize: 'small',
-          color: '#ffffff'
-        });
+        Text('👤')
+          .fontSize(16)
+          .fontColor('#ffffff');
       }
       .width(40)
       .height(40)
@@ -186,83 +184,102 @@ struct Index {
       .borderRadius(20)
       .shadow({
         radius: 10,
-        color: '#0000001a',
+        color: 'rgba(0, 0, 0, 0.1)',
         offsetX: 0,
         offsetY: 4
       })
       .onClick(() => {
         console.log('用户头像按钮被点击');
-        // TODO: 实现用户功能
+        try {
+          router.pushUrl({
+            url: 'pages/Profile'
+          }).catch((error: Error) => {
+            console.error('导航失败:', error);
+          });
+        } catch (error) {
+          console.error('导航异常:', error);
+        }
       });
     }
     .width('100%')
     .height(103)
-    .padding({ left: 24, right: 24 })
-    .backgroundColor('#ffffffe5')
-    .border({ width: 1, color: '#ffffff33' })
-    .borderWidth({ bottom: 1 });
+    .padding({ left: 24, right: 24, top: 24, bottom: 24 })
+    .backgroundColor('#ffffff')
+    .borderRadius(0);
   }
 
   @Builder StatsOverview() {
-    // 新的统计卡片设计 - 单个卡片包含三个统计项
+    // 统计概览卡片 - 三个独立的圆形统计卡片
     Row() {
       // 总物品
       Column() {
         Text('157')
-          .fontSize(36)
-          .fontWeight(600)
+          .fontSize(40)
+          .fontWeight(700)
           .fontColor('#2563eb')
-          .margin({ bottom: 8 });
+          .margin({ bottom: 12 });
 
         Text('总物品')
           .fontSize(14)
           .fontWeight(500)
-          .fontColor('#45556c');
+          .fontColor('#6b7280');
       }
       .layoutWeight(1)
-      .alignItems(HorizontalAlign.Center);
+      .alignItems(HorizontalAlign.Center)
+      .justifyContent(FlexAlign.Center)
+      .height(68)
+      .backgroundColor('#eff6ff')
+      .borderRadius(16);
 
       // 即将过期
       Column() {
         Text('3')
-          .fontSize(36)
-          .fontWeight(600)
-          .fontColor('#ff6900')
-          .margin({ bottom: 8 });
+          .fontSize(40)
+          .fontWeight(700)
+          .fontColor('#f59e0b')
+          .margin({ bottom: 12 });
 
         Text('即将过期')
           .fontSize(14)
           .fontWeight(500)
-          .fontColor('#45556c');
+          .fontColor('#6b7280');
       }
       .layoutWeight(1)
-      .alignItems(HorizontalAlign.Center);
+      .alignItems(HorizontalAlign.Center)
+      .justifyContent(FlexAlign.Center)
+      .height(68)
+      .backgroundColor('#fef3c7')
+      .borderRadius(16)
+      .margin({ left: 8, right: 8 });
 
       // 库存不足
       Column() {
         Text('2')
-          .fontSize(36)
-          .fontWeight(600)
-          .fontColor('#ff2056')
-          .margin({ bottom: 8 });
+          .fontSize(40)
+          .fontWeight(700)
+          .fontColor('#ef4444')
+          .margin({ bottom: 12 });
 
         Text('库存不足')
           .fontSize(14)
           .fontWeight(500)
-          .fontColor('#45556c');
+          .fontColor('#6b7280');
       }
       .layoutWeight(1)
-      .alignItems(HorizontalAlign.Center);
+      .alignItems(HorizontalAlign.Center)
+      .justifyContent(FlexAlign.Center)
+      .height(68)
+      .backgroundColor('#fee2e2')
+      .borderRadius(16);
     }
     .width('100%')
-    .height(133)
-    .padding({ left: 52, right: 52, top: 32, bottom: 32 })
-    .backgroundColor('#ffffffe5')
-    .border({ width: 1, color: '#ffffff33' })
-    .borderRadius(24)
+    .height(134)
+    .padding({ left: 33, right: 33, top: 33, bottom: 33 })
+    .backgroundColor('#ffffff')
+    .borderRadius(28)
     .shadow({
       radius: 20,
-      color: '#0000001a',
+      color: 'rgba(0, 0, 0, 0.08)',
       offsetX: 0,
       offsetY: 8
     })
@@ -282,10 +299,10 @@ struct Index {
 
         Button('查看全部')
           .fontSize(14)
-          .fontWeight(600)
+          .fontWeight(500)
           .fontColor('#155dfc')
-          .backgroundColor('#eff6ff')
-          .borderRadius(100)
+          .backgroundColor('transparent')
+          .borderRadius(8)
           .padding({ left: 16, right: 16, top: 8, bottom: 8 })
           .onClick(() => {
             console.log('查看全部按钮被点击');
@@ -310,22 +327,20 @@ struct Index {
         this.ReminderCardNew(
           '牛奶即将过期',
           '明天到期，请尽快食用',
-          '#ff8904',
-          '#fff7ed',
-          '#ffd6a780',
+          '#fef3c7',
+          '#f59e0b',
           '已处理',
-          '#ff6900'
+          '#f59e0b'
         );
 
         // 洗发水库存不足
         this.ReminderCardNew(
           '洗发水库存不足',
           '仅剩1瓶，建议补货',
-          '#2b7fff',
-          '#eff6ff',
-          '#bedbff80',
+          '#dbeafe',
+          '#3b82f6',
           '已补货',
-          '#155dfc'
+          '#3b82f6'
         );
       }
       .width('100%')
@@ -339,33 +354,23 @@ struct Index {
     title: string,
     subtitle: string,
     iconBgColor: string,
-    cardBgStart: string,
-    borderColor: string,
+    iconColor: string,
     buttonText: string,
-    buttonBgColor: string
+    buttonColor: string
   ) {
     Row() {
       // 图标
       Row() {
-        Icon({
-          icon: IconConstants.ICON_WARNING,
-          iconSize: 'medium',
-          color: '#ffffff'
-        });
+        Text('⚠️')
+          .fontSize(24)
+          .fontColor(iconColor);
       }
       .width(48)
       .height(48)
       .justifyContent(FlexAlign.Center)
       .alignItems(VerticalAlign.Center)
       .backgroundColor(iconBgColor)
-      .backgroundImage(`linear-gradient(135deg, ${iconBgColor} 0%, ${iconBgColor}dd 100%)`)
-      .borderRadius(24)
-      .shadow({
-        radius: 4,
-        color: '#0000001a',
-        offsetX: 0,
-        offsetY: 2
-      });
+      .borderRadius(12);
 
       // 内容
       Column() {
@@ -373,11 +378,11 @@ struct Index {
           .fontSize(18)
           .fontWeight(600)
           .fontColor('#0f172b')
-          .margin({ bottom: 4 });
+          .margin({ bottom: 8 });
 
         Text(subtitle)
           .fontSize(14)
-          .fontColor('#45556c');
+          .fontColor('#6b7280');
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
@@ -386,31 +391,23 @@ struct Index {
       // 按钮
       Button(buttonText)
         .fontSize(16)
-        .fontWeight(600)
-        .fontColor('#ffffff')
-        .backgroundColor(buttonBgColor)
-        .backgroundImage(`linear-gradient(90deg, ${buttonBgColor} 0%, ${buttonBgColor}dd 100%)`)
-        .borderRadius(32)
-        .padding({ left: 20, right: 20, top: 9, bottom: 11 })
-        .shadow({
-          radius: 10,
-          color: '#0000001a',
-          offsetX: 0,
-          offsetY: 4
-        });
+        .fontWeight(500)
+        .fontColor(buttonColor)
+        .backgroundColor('transparent')
+        .border({ width: 1, color: buttonColor })
+        .borderRadius(8)
+        .padding({ left: 20, right: 20, top: 10, bottom: 10 });
     }
     .width('100%')
-    .height(93)
-    .padding({ left: 19, right: 19 })
-    .backgroundColor(cardBgStart)
-    .backgroundImage(`linear-gradient(90deg, ${cardBgStart} 0%, ${cardBgStart}f0 100%)`)
-    .border({ width: 1, color: borderColor })
-    .borderRadius(32)
+    .height(94)
+    .padding({ left: 21, right: 21 })
+    .backgroundColor('#ffffff')
+    .borderRadius(24)
     .shadow({
-      radius: 10,
-      color: '#0000001a',
+      radius: 20,
+      color: 'rgba(0, 0, 0, 0.08)',
       offsetX: 0,
-      offsetY: 4
+      offsetY: 8
     })
     .margin({ bottom: 16 });
   }
@@ -429,12 +426,10 @@ struct Index {
       Column() {
         // 第一行
         Row() {
-          // 拍照添加 - 突出显示
+          // 拍照添加
           this.QuickActionCardNew(
             '拍照添加',
-            IconConstants.QUICK_CAMERA,
-            '#155dfc',
-            true,
+            '📷',
             () => {
               console.log('拍照添加按钮被点击');
               try {
@@ -450,11 +445,10 @@ struct Index {
             }
           );
 
+          // 订单录入
           this.QuickActionCardNew(
             '订单录入',
-            IconConstants.QUICK_EDIT,
-            '#314158',
-            false,
+            '✏️',
             () => {
               console.log('订单录入按钮被点击');
               try {
@@ -476,11 +470,10 @@ struct Index {
 
         // 第二行
         Row() {
+          // 搜索物品
           this.QuickActionCardNew(
             '搜索物品',
-            IconConstants.QUICK_SEARCH,
-            '#314158',
-            false,
+            '🔍',
             () => {
               console.log('搜索物品按钮被点击');
               try {
@@ -495,14 +488,21 @@ struct Index {
             }
           );
 
+          // 位置管理
           this.QuickActionCardNew(
             '位置管理',
-            IconConstants.QUICK_LOCATION,
-            '#314158',
-            false,
+            '📍',
             () => {
               console.log('位置管理按钮被点击');
-              // TODO: 实现位置管理功能
+              try {
+                router.pushUrl({
+                  url: 'pages/LocationManagement'
+                }).catch((error: Error) => {
+                  console.error('导航失败:', error);
+                });
+              } catch (error) {
+                console.error('导航异常:', error);
+              }
             }
           );
         }
@@ -517,36 +517,38 @@ struct Index {
   @Builder QuickActionCardNew(
     title: string,
     icon: Resource | string,
-    iconColor: string,
-    isHighlighted: boolean,
     onClick: () => void
   ) {
     Column() {
-      // 图标
-      Icon({
-        icon: icon,
-        iconSize: 'large',
-        color: isHighlighted ? '#ffffff' : iconColor
-      })
-      .margin({ bottom: 16 });
+      // 图标 - 支持表情符号和资源图标
+      if (typeof icon === 'string' && icon.length <= 2) {
+        // 表情符号图标
+        Text(icon)
+          .fontSize(28)
+          .margin({ bottom: 16 });
+      } else {
+        // 资源图标
+        Text('📋')
+          .fontSize(24)
+          .fontColor('#6b7280')
+        .margin({ bottom: 16 });
+      }
 
       // 标题
       Text(title)
         .fontSize(16)
-        .fontWeight(600)
-        .fontColor(isHighlighted ? '#ffffff' : iconColor);
+        .fontWeight(500)
+        .fontColor('#6b7280');
     }
-    .width(171)
+    .width(185)
     .height(128)
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Center)
-    .backgroundColor(isHighlighted ? 'transparent' : '#ffffffe5')
-    .backgroundImage(isHighlighted ? 'linear-gradient(126.78deg, #155dfc 0%, #9810fa 100%)' : 'none')
-    .border({ width: 1, color: isHighlighted ? 'transparent' : '#ffffff33' })
+    .backgroundColor('#ffffff')
     .borderRadius(24)
     .shadow({
       radius: 20,
-      color: '#0000001a',
+      color: 'rgba(0, 0, 0, 0.08)',
       offsetX: 0,
       offsetY: 8
     })

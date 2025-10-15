@@ -2,7 +2,8 @@ import router from '@ohos.router';
 import { createAuthStore, AuthStore } from '../store/AuthStore';
 import { StorageService } from '../services/StorageService';
 import { StyleConstants } from '../common/StyleConstants';
-import { IconConstants } from '../common/IconConstants';
+import { ModernIconConstants } from "../common/ModernIconConstants";
+import { CompatibleIcon } from "../components/CompatibleIcon";
 import { Icon } from '../components/IconComponents';
 import { navigationManager } from '../common/NavigationManager';
 import { AuthAPIService, createAuthAPIService } from '../services/AuthAPIService';
@@ -20,9 +21,7 @@ struct Login {
   @State private rememberMe: boolean = false;
   @State private errorMessage: string = '';
 
-  // 登录方式状态
-  @State private showPassword: boolean = false;
-
+  
   // 记住登录选项
   @State private autoLogin: boolean = false;
 
@@ -65,9 +64,6 @@ struct Login {
           // 密码登录表单
           this.PasswordLoginForm();
 
-          // 记住登录选项
-          this.RememberLoginOptions();
-
           // 错误信息显示
           this.ErrorMessageSection();
 
@@ -94,11 +90,9 @@ struct Login {
     Column() {
       // Logo和应用信息
       Row() {
-        Icon({
-          icon: IconConstants.TAB_HOME,
-          iconSize: 'xlarge',
-          color: StyleConstants.PRIMARY_COLOR
-        })
+        Text('🏠')
+          .fontSize(28)
+          .fontColor(StyleConstants.PRIMARY_COLOR)
         .margin({ right: 16 });
 
         Column() {
@@ -137,98 +131,74 @@ struct Login {
   
   @Builder PasswordLoginForm() {
     Column() {
-      // 用户名输入
-      Column() {
-        Text('用户名')
-          .fontSize(14)
-          .fontWeight(FontWeight.Medium)
+      // 邮箱输入
+      Row() {
+        Text('👤')
+            .fontSize(16)
+            .fontColor(StyleConstants.TEXT_SECONDARY)
+        .margin({ right: 12 });
+
+        TextInput({ placeholder: '请输入邮箱', text: this.email })
+          .fontSize(16)
           .fontColor(StyleConstants.GRAY_700)
-          .alignSelf(ItemAlign.Start)
-          .margin({ bottom: 6 });
-
-        Row() {
-          Icon({
-            icon: IconConstants.USER_PROFILE,
-            iconSize: 'small',
-            color: StyleConstants.TEXT_SECONDARY
-          })
-          .margin({ right: 8 });
-
-          TextInput({ placeholder: '请输入邮箱', text: this.email })
-            .fontSize(14)
-            .fontColor(StyleConstants.GRAY_700)
-            .backgroundColor(StyleConstants.BACKGROUND_INPUT)
-            .borderRadius(8)
-            .padding({ left: 12, right: 12, top: 12, bottom: 12 })
-            .border({ width: 1, color: this.errorMessage ? StyleConstants.DANGER_COLOR : StyleConstants.GRAY_200 })
-            .height(44)
-            .layoutWeight(1)
-            .onChange((value: string) => {
-              this.email = value.trim();
-              setTimeout(() => {
-                this.errorMessage = '';
-              }, 0);
-            });
-        }
-        .width('100%')
-        .alignItems(VerticalAlign.Center);
+          .backgroundColor('transparent')
+          .borderRadius(0)
+          .padding(0)
+          .border({ width: 0 })
+          .height(44)
+          .layoutWeight(1)
+          .onChange((value: string) => {
+            this.email = value.trim();
+            setTimeout(() => {
+              this.errorMessage = '';
+            }, 0);
+          });
       }
       .width('100%')
-      .margin({ bottom: 16 });
+      .alignItems(VerticalAlign.Center)
+      .margin({ bottom: 24 })
+      .padding({ bottom: 12 })
+      .border({ width: { bottom: 1 }, color: this.errorMessage ? StyleConstants.DANGER_COLOR : '#E5E7EB' });
 
       // 密码输入
-      Column() {
-        Text('密码')
-          .fontSize(14)
-          .fontWeight(FontWeight.Medium)
+      Row() {
+        Text('🔒')
+            .fontSize(16)
+            .fontColor(StyleConstants.TEXT_SECONDARY)
+        .margin({ right: 12 });
+
+        TextInput({ placeholder: '请输入密码', text: this.password })
+          .fontSize(16)
           .fontColor(StyleConstants.GRAY_700)
-          .alignSelf(ItemAlign.Start)
-          .margin({ bottom: 6 });
-
-        Row() {
-          Icon({
-            icon: IconConstants.USER_PASSWORD,
-            iconSize: 'small',
-            color: StyleConstants.TEXT_SECONDARY
-          })
-          .margin({ right: 8 });
-
-          TextInput({ placeholder: '请输入密码', text: this.password })
-            .fontSize(14)
-            .fontColor(StyleConstants.GRAY_700)
-            .backgroundColor(StyleConstants.BACKGROUND_INPUT)
-            .borderRadius(8)
-            .padding({ left: 12, right: 12, top: 12, bottom: 12 })
-            .border({ width: 1, color: this.errorMessage ? StyleConstants.DANGER_COLOR : StyleConstants.GRAY_200 })
-            .height(44)
-            .layoutWeight(1)
-            .type(this.showPassword ? InputType.Normal : InputType.Password)
-            .onChange((value: string) => {
-              this.password = value;
-              setTimeout(() => {
-                this.errorMessage = '';
-              }, 0);
-            });
-
-          Button() {
-            Icon({
-              icon: this.showPassword ? IconConstants.STATUS_SUCCESS : IconConstants.STATUS_ERROR,
-              iconSize: 'small',
-              color: StyleConstants.TEXT_SECONDARY
-            });
-          }
           .backgroundColor('transparent')
-          .width(32)
-          .height(32)
-          .onClick(() => {
-            this.showPassword = !this.showPassword;
+          .borderRadius(0)
+          .padding(0)
+          .border({ width: 0 })
+          .height(44)
+          .layoutWeight(1)
+          .type(InputType.Password)
+          .onChange((value: string) => {
+            this.password = value;
+            setTimeout(() => {
+              this.errorMessage = '';
+            }, 0);
           });
-        }
-        .width('100%')
-        .alignItems(VerticalAlign.Center);
       }
       .width('100%')
-      .margin({ bottom: 16 });
+      .alignItems(VerticalAlign.Center)
+      .padding({ bottom: 12 })
+      .border({ width: { bottom: 1 }, color: this.errorMessage ? StyleConstants.DANGER_COLOR : '#E5E7EB' });
+
+      // 忘记密码链接
+      Text('忘记密码？')
+        .fontSize(14)
+        .fontWeight(500)
+        .fontColor('#155DFC')
+        .alignSelf(ItemAlign.End)
+        .margin({ top: 16, bottom: 24 })
+        .onClick(() => {
+          this.navigateToForgotPassword();
+        });
     }
     .width('100%');
   }
@@ -274,11 +244,9 @@ struct Login {
     if (this.errorMessage) {
       Column() {
         Row() {
-          Icon({
-            icon: IconConstants.STATUS_ERROR,
-            iconSize: 'small',
-            color: StyleConstants.DANGER_COLOR
-          })
+          Text('⚠️')
+            .fontSize(16)
+            .fontColor(StyleConstants.DANGER_COLOR)
           .margin({ right: 8 });
 
           Text(this.errorMessage)
@@ -316,98 +284,101 @@ struct Login {
       Button(this.loading ? '登录中...' : '登录')
         .fontSize(16)
         .fontWeight(FontWeight.Medium)
-        .fontColor(StyleConstants.TEXT_WHITE)
-        .backgroundColor(StyleConstants.PRIMARY_COLOR)
-        .borderRadius(8)
-        .padding({ left: 24, right: 24, top: 12, bottom: 12 })
+        .fontColor('#FFFFFF')
+        .backgroundColor('#155DFC')
+        .borderRadius(25)
+        .padding({ left: 24, right: 24, top: 16, bottom: 16 })
         .width('100%')
+        .height(50)
         .enabled(!this.loading && this.validateForm())
         .onClick(() => {
           this.handleLogin();
         });
     }
     .width('100%')
-    .margin({ bottom: 16 });
+    .margin({ bottom: 32 });
   }
 
   @Builder ActionLinks() {
     Column() {
-      // 主要操作链接
+      // 分隔线
       Row() {
-        Text('还没有账号？')
-          .fontSize(12)
-          .fontColor(StyleConstants.TEXT_SECONDARY);
+        Divider()
+          .height(1)
+          .width(120)
+          .color('#E5E7EB');
 
-        Text('立即注册')
-          .fontSize(12)
-          .fontColor(StyleConstants.PRIMARY_COLOR)
-          .fontWeight(FontWeight.Medium)
-          .onClick(() => {
-            this.navigateToRegister();
-          });
+        Text('其他登录方式')
+          .fontSize(14)
+          .fontColor('#6B7280')
+          .margin({ left: 16, right: 16 });
 
-        Blank();
-
-        Text('忘记密码？')
-          .fontSize(12)
-          .fontColor(StyleConstants.PRIMARY_COLOR)
-          .fontWeight(FontWeight.Medium)
-          .onClick(() => {
-            this.navigateToForgotPassword();
-          });
+        Divider()
+          .height(1)
+          .width(120)
+          .color('#E5E7EB');
       }
       .width('100%')
-      .justifyContent(FlexAlign.Center);
+      .alignItems(VerticalAlign.Center)
+      .margin({ bottom: 24 });
 
-      // 其他登录方式
-      Row() {
-        Text('其他登录方式：')
-          .fontSize(12)
-          .fontColor(StyleConstants.TEXT_SECONDARY);
-
-        Blank();
-
-        Button('微信')
-          .fontSize(12)
-          .fontColor(StyleConstants.TEXT_WHITE)
-          .backgroundColor('#07C160')
-          .borderRadius(6)
-          .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-          .margin({ right: 8 })
-          .onClick(() => {
-            this.loginWithWechat();
-          });
-
-        Button('QQ')
-          .fontSize(12)
-          .fontColor(StyleConstants.TEXT_WHITE)
-          .backgroundColor('#12B7F5')
-          .borderRadius(6)
-          .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-          .onClick(() => {
-            this.loginWithQQ();
-          });
+      // 微信登录
+      Button() {
+        Row() {
+          Text('微信登录')
+            .fontSize(16)
+            .fontWeight(500)
+            .fontColor('#FFFFFF');
+        }
+        .width('100%')
+        .height(50)
+        .justifyContent(FlexAlign.Center)
       }
-      .width('100%')
-      .justifyContent(FlexAlign.Center)
-      .margin({ top: 16 });
+      .backgroundColor('#07C160')
+      .borderRadius(25)
+      .margin({ bottom: 16 })
+      .onClick(() => {
+        this.loginWithWechat();
+      });
     }
     .width('100%');
   }
 
   @Builder FooterSection() {
     Column() {
-      Text('© 2024 家庭物品管理系统')
-        .fontSize(12)
-        .fontColor(StyleConstants.TEXT_SECONDARY);
+      // 注册链接
+      Row() {
+        Text('还没有账号？')
+          .fontSize(14)
+          .fontColor('#6B7280');
 
-      Text('版本 1.0.0')
-        .fontSize(10)
-        .fontColor(StyleConstants.TEXT_SECONDARY)
-        .margin({ top: 4 });
+        Text('立即注册')
+          .fontSize(14)
+          .fontWeight(500)
+          .fontColor('#155DFC')
+          .onClick(() => {
+            this.navigateToRegister();
+          });
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.Center)
+      .margin({ bottom: 16 });
+
+      // 演示提示
+      Row() {
+        Text('💡')
+          .fontSize(14)
+          .margin({ right: 6 });
+
+        Text('演示账号：demo@example.com / 123456')
+          .fontSize(12)
+          .fontColor('#9CA3AF');
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.Center);
     }
     .width('100%')
-    .padding({ top: 20, bottom: 20 })
+    .padding({ top: 24, bottom: 32 })
     .backgroundColor(StyleConstants.BACKGROUND_CARD);
   }
 

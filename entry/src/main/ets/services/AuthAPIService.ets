@@ -184,8 +184,12 @@ export class AuthAPIService {
         throw new Error('未登录');
       }
 
+      const apiUrl = `${APIConfig.getAPIBaseURL()}${APIConfig.ENDPOINTS.USER_PROFILE}`;
+      console.log('获取用户信息，API URL:', apiUrl);
+      console.log('请求头 Authorization:', `Bearer ${token.substring(0, 10)}...`);
+
       const response = await this.http.request(
-        `${APIConfig.getAPIBaseURL()}${APIConfig.ENDPOINTS.USER_PROFILE}`,
+        apiUrl,
         {
           method: http.RequestMethod.GET,
           header: APIConfig.getAuthHeaders(token),
@@ -194,8 +198,12 @@ export class AuthAPIService {
         }
       );
 
+      console.log('用户信息响应状态码:', response.responseCode);
+      console.log('用户信息响应内容:', response.result.toString().substring(0, 500) + '...');
+
       return this.handleResponse<UserInfo>(response);
     } catch (error) {
+      console.error('获取用户信息失败:', error);
       throw this.handleError(error);
     }
   }
@@ -207,17 +215,32 @@ export class AuthAPIService {
     try {
       const token = await this.getToken();
       if (!token) {
+        console.log('Token不存在，用户未登录');
         return false;
       }
 
+      console.log('Token存在，开始验证Token有效性...');
+      console.log('Token前10位:', token.substring(0, 10) + '...');
+
       // 验证token是否有效
-      await this.getCurrentUser();
+      const userInfo = await this.getCurrentUser();
+      console.log('Token验证成功，用户信息:', userInfo);
       return true;
     } catch (error) {
       console.error('认证检查失败:', error);
+      console.error('错误类型:', typeof error);
+      console.error('错误消息:', error.message);
+
       // 如果是401错误，说明token无效
-      if (error.message.includes('401') || error.message.includes('未授权')) {
+      if (error.message.includes('401') || error.message.includes('未授权') || error.message.includes('认证失败')) {
+        console.log('Token无效，清除认证数据');
         await this.clearAuthData();
+      } else if (error.message.includes('404') || error.message.includes('不存在')) {
+        console.log('API端点不存在，可能是Token无效或API配置错误');
+        // 对于404错误，也清除认证数据，因为可能是Token过期
+        await this.clearAuthData();
+      } else {
+        console.log('其他错误，保持Token状态:', error.message);
       }
       return false;
     }
@@ -227,7 +250,46 @@ export class AuthAPIService {
    * 获取Token
    */
   async getToken(): Promise<string | null> {
-    return await this.storageService.get('auth_token');
+    const token = await this.storageService.get('auth_token');
+    if (token) {
+      console.log('从本地存储获取到Token，长度:', token.length);
+      console.log('Token前10位:', token.substring(0, 10) + '...');
+    } else {
+      console.log('本地存储中没有Token');
+    }
+    return token;
+  }
+
+  /**
+   * 验证Token格式
+   * @param token Token字符串
+   */
+  private validateTokenFormat(token: string): boolean {
+    try {
+      // 检查Token是否为空
+      if (!token || token.trim() === '') {
+        console.log('Token为空');
+        return false;
+      }
+
+      // 检查Token长度（JWT通常较长）
+      if (token.length < 50) {
+        console.log('Token长度过短，可能无效:', token.length);
+        return false;
+      }
+
+      // 检查Token格式（简单验证）
+      if (token.includes('.') && token.split('.').length >= 2) {
+        console.log('Token格式验证通过');
+        return true;
+      }
+
+      console.log('Token格式可能不正确');
+      return true; // 即使格式不标准，也尝试使用
+    } catch (error) {
+      console.error('Token格式验证出错:', error);
+      return false;
+    }
   }
 
   /**

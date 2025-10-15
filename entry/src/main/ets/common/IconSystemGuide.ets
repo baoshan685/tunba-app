@@ -4,7 +4,8 @@
  * 本文件提供了 tunba 应用图标系统的完整使用说明和最佳实践
  */
 
-import { IconConstants } from './IconConstants';
+import { ModernIconConstants } from "../common/ModernIconConstants";
+import { CompatibleIcon } from "./CompatibleIcon";
 import { Icon, StatusIcon, CategoryIcon, IconButton, IconHelper } from '../components/IconComponents';
 
 export class IconSystemGuide {
@@ -34,8 +35,8 @@ export class IconSystemGuide {
     ICON: {
       DESCRIPTION: '用于显示单个图标的基础组件',
       USAGE: `Icon({
-  icon: IconConstants.ICON_ADD,
-  size: 'medium',
+  icon: ModernIconConstants.ICON_ADD,
+  size: 20,
   color: StyleConstants.PRIMARY_COLOR,
   clickable: true,
   onClick: () => {
@@ -63,7 +64,7 @@ export class IconSystemGuide {
       DESCRIPTION: '根据状态类型自动选择合适图标的组件',
       USAGE: `StatusIcon({
   status: 'success',
-  size: 'medium',
+  size: 20,
   showText: true,
   text: '操作成功'
 })`,
@@ -94,7 +95,7 @@ export class IconSystemGuide {
       DESCRIPTION: '根据分类名称自动选择合适图标的组件',
       USAGE: `CategoryIcon({
   category: '食品',
-  size: 'medium',
+  size: 20,
   showLabel: true,
   labelPosition: 'bottom'
 })`,
@@ -123,8 +124,8 @@ export class IconSystemGuide {
     ICON_BUTTON: {
       DESCRIPTION: '结合图标和按钮功能的组件',
       USAGE: `IconButton({
-  icon: IconConstants.ICON_ADD,
-  size: 'medium',
+  icon: ModernIconConstants.ICON_ADD,
+  size: 20,
   color: StyleConstants.TEXT_WHITE,
   backgroundColor: StyleConstants.PRIMARY_COLOR,
   onClick: () => {
@@ -199,7 +200,7 @@ export class IconSystemGuide {
     ACTION_BUTTON: {
       DESCRIPTION: '创建带图标的操作按钮',
       USAGE: `IconHelper.createActionButton(
-  IconConstants.ICON_EDIT,
+  ModernIconConstants.ICON_EDIT,
   '编辑',
   () => {
     // 编辑操作

@@ -6,7 +6,8 @@ import { Icon } from '../components/IconComponents';
 import { ItemStatus, Item } from '../models/ItemModel';
 import { TabBar } from '../components/TabBar';
 import { StyleConstants } from '../common/StyleConstants';
-import { IconConstants } from '../common/IconConstants';
+import { ModernIconConstants } from "../common/ModernIconConstants";
+import { CompatibleIcon } from "../components/CompatibleIcon";
 import { navigationManager } from '../common/NavigationManager';
 import { createAuthStore, AuthStore } from '../store/AuthStore';
 import { StorageService } from '../services/StorageService';
@@ -80,9 +81,7 @@ struct StatisticsOptimized {
         // 顶部标题栏
         Row() {
           Row() {
-            Image(IconConstants.ICON_BACK)
-              .width(24)
-              .height(24)
+            Text("←")
               .onClick(() => {
                 router.back();
               });
@@ -96,9 +95,7 @@ struct StatisticsOptimized {
           }
           .width('100%');
 
-          Image(IconConstants.ICON_EXPORT_DATA)
-            .width(24)
-            .height(24)
+          Text("📊")
             .onClick(() => {
               // 导出统计报告
             });
@@ -230,16 +227,16 @@ struct StatisticsOptimized {
       // 统计卡片网格
       Column() {
         Row() {
-          this.StatCard(IconConstants.TAB_LIST, '总物品', this.statisticsData!.overview.totalItems.toString(), '当前总数', StyleConstants.PRIMARY_COLOR);
-          this.StatCard(IconConstants.ICON_SUCCESS, '正常物品', this.statisticsData!.overview.normalItems.toString(), this.getPercentage(this.statisticsData!.overview.normalItems) + '%', StyleConstants.SUCCESS_COLOR);
+          this.StatCard('📋', '总物品', this.statisticsData!.overview.totalItems.toString(), '当前总数', StyleConstants.PRIMARY_COLOR);
+          this.StatCard('✅', '正常物品', this.statisticsData!.overview.normalItems.toString(), this.getPercentage(this.statisticsData!.overview.normalItems) + '%', StyleConstants.SUCCESS_COLOR);
         }
         .width('100%')
         .justifyContent(FlexAlign.SpaceBetween)
         .margin({ bottom: 12 });
 
         Row() {
-          this.StatCard(IconConstants.ICON_WARNING, '即将到期', this.statisticsData!.overview.expiringItems.toString(), this.getPercentage(this.statisticsData!.overview.expiringItems) + '%', StyleConstants.WARNING_COLOR);
-          this.StatCard(IconConstants.ICON_ERROR, '已过期', this.statisticsData!.overview.expiredItems.toString(), this.getPercentage(this.statisticsData!.overview.expiredItems) + '%', StyleConstants.DANGER_COLOR);
+          this.StatCard('⚠️', '即将到期', this.statisticsData!.overview.expiringItems.toString(), this.getPercentage(this.statisticsData!.overview.expiringItems) + '%', StyleConstants.WARNING_COLOR);
+          this.StatCard('❌', '已过期', this.statisticsData!.overview.expiredItems.toString(), this.getPercentage(this.statisticsData!.overview.expiredItems) + '%', StyleConstants.DANGER_COLOR);
         }
         .width('100%')
         .justifyContent(FlexAlign.SpaceBetween);
@@ -582,11 +579,9 @@ struct StatisticsOptimized {
         overview: {
           totalItems: items.length,
           normalItems: items.filter(item => item.status === ItemStatus.NORMAL).length,
-          expiringItems: items.filter(item =>
-            item.status === ItemStatus.EXPIRING_SOON || item.status === ItemStatus.EXPIRING
-          ).length,
+          expiringItems: items.filter(item => item.status === ItemStatus.EXPIRING).length,
           expiredItems: items.filter(item => item.status === ItemStatus.EXPIRED).length,
-          usedUpItems: items.filter(item => item.status === ItemStatus.USED_UP).length
+          usedUpItems: items.filter(item => item.status === ItemStatus.USED).length
         },
         categories: this.calculateCategoryStats(items),
         locations: this.calculateLocationStats(items),
@@ -661,15 +656,13 @@ struct StatisticsOptimized {
     return Math.round((count / this.statisticsData.overview.totalItems) * 100);
   }
 
-  @Builder StatCard(icon: Resource | string, title: string, value: string, subtitle: string, color: string) {
+  @Builder StatCard(icon: string, title: string, value: string, subtitle: string, color: string) {
     Column() {
       Row() {
         Row() {
-          Icon({
-            icon: icon,
-            iconSize: 'large',
-            color: color
-          });
+          Text(icon)
+            .fontSize(24)
+            .fontColor(color);
         }
         .width(40)
         .height(40)

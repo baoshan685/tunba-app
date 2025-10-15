@@ -1,5 +1,6 @@
 import http from '@ohos.net.http';
 import BusinessError from '@ohos.base';
+import common from '@ohos.app.ability.common';
 import {
   AIRecognitionConfig,
   getAIRecognitionConfig,
@@ -11,6 +12,8 @@ import {
   AIItem,
   AIOrderItem
 } from './AIRecognitionConfig';
+import { FileUtils, UploadProgressCallback } from '../utils/FileUtils';
+import { HttpUtils } from '../utils/HttpUtils';
 
 /**
  * 改进的AI识别服务类
@@ -19,6 +22,7 @@ export class EnhancedAIRecognitionService {
   private static instance: EnhancedAIRecognitionService;
   private http: http.HttpRequest;
   private config: AIRecognitionConfig;
+  private context?: common.UIAbilityContext;
 
   private constructor() {
     this.http = http.createHttp();
@@ -30,6 +34,14 @@ export class EnhancedAIRecognitionService {
       EnhancedAIRecognitionService.instance = new EnhancedAIRecognitionService();
     }
     return EnhancedAIRecognitionService.instance;
+  }
+
+  /**
+   * 设置应用上下文
+   * @param context 应用上下文
+   */
+  setContext(context: common.UIAbilityContext): void {
+    this.context = context;
   }
 
   /**
@@ -54,25 +66,45 @@ export class EnhancedAIRecognitionService {
   }
 
   /**
-   * 识别单个物品
+   * 识别单个物品（通用商品识别 - 多商品场景）
    */
-  async recognizeItem(imageUri: string, token: string): Promise<AIRecognitionResponse> {
+  async recognizeItem(
+    imageUri: string,
+    token: string,
+    progressCallback?: UploadProgressCallback
+  ): Promise<AIRecognitionResponse> {
     try {
-      const formData = await this.createImageFormData(imageUri, 'item.jpg');
+      console.log(`开始通用商品识别: ${imageUri}`);
 
-      const response = await this.http.request(
+      // 验证文件
+      const filePath = FileUtils.extractFilePathFromUri(imageUri);
+
+      if (!(await FileUtils.isValidImageType(filePath))) {
+        throw new Error('不支持的图片类型，请选择JPG、PNG或WebP格式的图片');
+      }
+
+      const maxFileSize = this.config.upload.maxFileSize;
+      if (FileUtils.isFileSizeExceeded(filePath, maxFileSize)) {
+        throw new Error(`图片文件过大，最大支持${Math.round(maxFileSize / 1024 / 1024)}MB`);
+      }
+
+      // 使用HttpUtils上传文件到通用识别端点
+      const response = await HttpUtils.uploadFile(
         getAIRecognitionUrl('recognizeItem'),
-        {
-          method: http.RequestMethod.POST,
-          header: getAIRecognitionHeaders(token, true),
-          extraData: formData,
-          connectTimeout: this.config.timeout.connect,
-          readTimeout: this.config.timeout.upload,
-        }
+        filePath,
+        'image',
+        getAIRecognitionHeaders(token, true),
+        progressCallback,
+        this.context
       );
 
-      return this.handleResponse<AIRecognitionResponse>(response);
+      const result = this.handleResponse<AIRecognitionResponse>(response);
+      console.log(`通用商品识别成功: ${JSON.stringify(result).substring(0, 100)}...`);
+
+      return result;
+
     } catch (error) {
+      console.error('通用商品识别失败:', error);
       throw this.handleError(error);
     }
   }
@@ -80,23 +112,210 @@ export class EnhancedAIRecognitionService {
   /**
    * 识别订单/购物小票
    */
-  async recognizeOrder(imageUri: string, token: string): Promise<AIOrderRecognitionResponse> {
+  async recognizeOrder(
+    imageUri: string,
+    token: string,
+    progressCallback?: UploadProgressCallback
+  ): Promise<AIOrderRecognitionResponse> {
     try {
-      const formData = await this.createImageFormData(imageUri, 'order.jpg');
+      console.log(`开始识别订单: ${imageUri}`);
 
-      const response = await this.http.request(
+      // 验证文件
+      const filePath = FileUtils.extractFilePathFromUri(imageUri);
+
+      if (!(await FileUtils.isValidImageType(filePath))) {
+        throw new Error('不支持的图片类型，请选择JPG或PNG格式的图片');
+      }
+
+      const maxFileSize = this.config.upload.maxFileSize;
+      if (FileUtils.isFileSizeExceeded(filePath, maxFileSize)) {
+        throw new Error(`图片文件过大，最大支持${Math.round(maxFileSize / 1024 / 1024)}MB`);
+      }
+
+      // 使用HttpUtils上传文件
+      const response = await HttpUtils.uploadFile(
         getAIRecognitionUrl('recognizeOrder'),
-        {
-          method: http.RequestMethod.POST,
-          header: getAIRecognitionHeaders(token, true),
-          extraData: formData,
-          connectTimeout: this.config.timeout.connect,
-          readTimeout: this.config.timeout.upload,
-        }
+        filePath,
+        'image',
+        getAIRecognitionHeaders(token, true),
+        progressCallback,
+        this.context
       );
 
-      return this.handleResponse<AIOrderRecognitionResponse>(response);
+      const result = this.handleResponse<AIOrderRecognitionResponse>(response);
+      console.log(`订单识别成功: ${JSON.stringify(result).substring(0, 100)}...`);
+
+      return result;
+
     } catch (error) {
+      console.error('订单识别失败:', error);
+      throw this.handleError(error);
+    }
+  }
+
+  /**
+   * 识别多商品订单/购物小票
+   */
+  async recognizeMultiOrder(
+    imageUri: string,
+    token: string,
+    progressCallback?: UploadProgressCallback
+  ): Promise<AIOrderRecognitionResponse> {
+    try {
+      console.log(`========== 开始识别多商品订单 ==========`);
+      console.log(`原始图片URI: ${imageUri}`);
+      console.log(`认证Token前10位: ${token.substring(0, 10)}...`);
+
+      // 验证文件
+      const filePath = FileUtils.extractFilePathFromUri(imageUri);
+      console.log(`提取的文件路径: ${filePath}`);
+
+      if (!(await FileUtils.isValidImageType(filePath))) {
+        console.error(`图片类型验证失败: ${filePath}`);
+        throw new Error('不支持的图片类型，请选择JPG、PNG或WebP格式的图片');
+      }
+      console.log('图片类型验证通过');
+
+      const maxFileSize = this.config.upload.maxFileSize;
+      console.log(`最大文件大小限制: ${Math.round(maxFileSize / 1024 / 1024)}MB`);
+
+      if (FileUtils.isFileSizeExceeded(filePath, maxFileSize)) {
+        console.error(`图片文件过大: ${filePath}`);
+        throw new Error(`图片文件过大，最大支持${Math.round(maxFileSize / 1024 / 1024)}MB`);
+      }
+      console.log('图片大小验证通过');
+
+      const apiUrl = getAIRecognitionUrl('recognizeMultiOrder');
+      console.log(`API端点URL: ${apiUrl}`);
+
+      const headers = getAIRecognitionHeaders(token, true);
+      console.log(`请求头配置:`, JSON.stringify(headers, null, 2));
+
+      console.log('开始上传文件到AI识别服务...');
+      progressCallback?.onProgress(0, 100);
+
+      // 使用HttpUtils上传文件到多商品识别端点
+      const response = await HttpUtils.uploadFile(
+        apiUrl,
+        filePath,
+        'image',
+        headers,
+        {
+          onProgress: (loaded, total) => {
+            console.log(`上传进度: ${loaded}/${total}`);
+            progressCallback?.onProgress(loaded, total);
+          },
+          onComplete: () => {
+            console.log('文件上传完成');
+            progressCallback?.onComplete();
+          },
+          onError: (error) => {
+            console.error('文件上传失败:', error);
+            progressCallback?.onError(error);
+          }
+        },
+        this.context
+      );
+
+      console.log(`HTTP响应状态码: ${response.responseCode}`);
+      console.log(`HTTP响应内容: ${response.result.toString().substring(0, 500)}...`);
+
+      const result = this.handleResponse<AIOrderRecognitionResponse>(response);
+      console.log(`多商品订单识别成功: ${JSON.stringify(result).substring(0, 200)}...`);
+      console.log(`========== 识别完成 ========== `);
+
+      return result;
+
+    } catch (error) {
+      console.error(`========== 多商品订单识别失败 ==========`);
+      console.error('错误详情:', error);
+      console.error('错误消息:', error.message);
+      console.error('错误类型:', typeof error);
+      console.error('==========================================');
+      throw this.handleError(error);
+    }
+  }
+
+  /**
+   * 实物商品识别
+   * 专门针对商品实物包装，重点识别生产日期和保质期
+   */
+  async recognizePhysical(
+    imageUri: string,
+    token: string,
+    progressCallback?: UploadProgressCallback
+  ): Promise<AIRecognitionResponse> {
+    try {
+      console.log(`========== 开始实物商品识别 ==========`);
+      console.log(`原始图片URI: ${imageUri}`);
+      console.log(`认证Token前10位: ${token.substring(0, 10)}...`);
+
+      // 验证文件
+      const filePath = FileUtils.extractFilePathFromUri(imageUri);
+      console.log(`提取的文件路径: ${filePath}`);
+
+      if (!(await FileUtils.isValidImageType(filePath))) {
+        console.error(`图片类型验证失败: ${filePath}`);
+        throw new Error('不支持的图片类型，请选择JPG、PNG或WebP格式的图片');
+      }
+      console.log('图片类型验证通过');
+
+      const maxFileSize = this.config.upload.maxFileSize;
+      console.log(`最大文件大小限制: ${Math.round(maxFileSize / 1024 / 1024)}MB`);
+
+      if (FileUtils.isFileSizeExceeded(filePath, maxFileSize)) {
+        console.error(`图片文件过大: ${filePath}`);
+        throw new Error(`图片文件过大，最大支持${Math.round(maxFileSize / 1024 / 1024)}MB`);
+      }
+      console.log('图片大小验证通过');
+
+      const apiUrl = getAIRecognitionUrl('recognizePhysical');
+      console.log(`API端点URL: ${apiUrl}`);
+
+      const headers = getAIRecognitionHeaders(token, true);
+      console.log(`请求头配置:`, JSON.stringify(headers, null, 2));
+
+      console.log('开始上传文件到实物识别服务...');
+      progressCallback?.onProgress(0, 100);
+
+      // 使用HttpUtils上传文件到实物识别端点
+      const response = await HttpUtils.uploadFile(
+        apiUrl,
+        filePath,
+        'image',
+        headers,
+        {
+          onProgress: (loaded, total) => {
+            console.log(`上传进度: ${loaded}/${total}`);
+            progressCallback?.onProgress(loaded, total);
+          },
+          onComplete: () => {
+            console.log('文件上传完成');
+            progressCallback?.onComplete();
+          },
+          onError: (error) => {
+            console.error('文件上传失败:', error);
+            progressCallback?.onError(error);
+          }
+        },
+        this.context
+      );
+
+      console.log(`HTTP响应状态码: ${response.responseCode}`);
+      console.log(`HTTP响应内容: ${response.result.toString().substring(0, 500)}...`);
+
+      const result = this.handleResponse<AIRecognitionResponse>(response);
+      console.log(`实物商品识别成功: ${JSON.stringify(result).substring(0, 200)}...`);
+      console.log(`========== 识别完成 ========== `);
+
+      return result;
+
+    } catch (error) {
+      console.error(`========== 实物商品识别失败 ==========`);
+      console.error('错误详情:', error);
+      console.error('错误消息:', error.message);
+      console.error('错误类型:', typeof error);
+      console.error('==========================================');
       throw this.handleError(error);
     }
   }
@@ -137,9 +356,11 @@ export class EnhancedAIRecognitionService {
    * 读取文件为ArrayBuffer
    */
   private async readFileAsArrayBuffer(filePath: string): Promise<ArrayBuffer> {
-    // 这里需要根据鸿蒙系统的文件系统API来实现
-    // 临时返回空buffer，实际项目中需要实现文件读取
-    return new ArrayBuffer(0);
+    try {
+      return await FileUtils.readFileAsArrayBuffer(filePath);
+    } catch (error) {
+      throw new Error(`读取图片失败: ${error.message}`);
+    }
   }
 
   /**
@@ -148,9 +369,10 @@ export class EnhancedAIRecognitionService {
   private handleResponse<T>(response: http.HttpResponse): T {
     if (response.responseCode === 200) {
       const result = JSON.parse(response.result.toString()) as Record<string, Object>;
+      console.log('API响应:', JSON.stringify(result).substring(0, 200));
 
       if (result.success as boolean) {
-        return result.data as T;
+        return result as T;
       } else {
         throw new Error(String(result.message) || 'API请求失败');
       }
@@ -163,11 +385,43 @@ export class EnhancedAIRecognitionService {
    * 处理错误
    */
   private handleError(error: Error): Error {
-    if (error.message) {
-      return new Error(`网络错误: ${error.message}`);
-    } else {
+    console.error('EnhancedAIRecognitionService 原始错误:', error);
+    console.error('错误类型:', typeof error);
+    console.error('错误消息:', error.message);
+    console.error('错误堆栈:', error.stack);
+
+    // 分析具体的错误类型并提供解决方案
+    let errorMessage = error.message;
+
+    if (errorMessage.includes('401') || errorMessage.includes('Unauthorized') || errorMessage.includes('令牌无效')) {
+      return new Error('认证失败，请重新登录后再试');
+    } else if (errorMessage.includes('404') || errorMessage.includes('Not Found')) {
+      return new Error('AI识别服务暂时不可用，请稍后再试或联系技术支持');
+    } else if (errorMessage.includes('403') || errorMessage.includes('Forbidden')) {
+      return new Error('没有AI识别权限，请联系管理员');
+    } else if (errorMessage.includes('429') || errorMessage.includes('Too Many Requests')) {
+      return new Error('请求过于频繁，请稍后再试');
+    } else if (errorMessage.includes('500') || errorMessage.includes('Internal Server Error')) {
+      return new Error('服务器内部错误，请稍后再试');
+    } else if (errorMessage.includes('timeout') || errorMessage.includes('Timeout')) {
+      return new Error('请求超时，请检查网络连接后重试');
+    } else if (errorMessage.includes('network') || errorMessage.includes('Network') || errorMessage.includes('fetch')) {
+      return new Error('网络连接失败，请检查网络设置');
+    } else if (errorMessage.includes('文件读取失败') || errorMessage.includes('File')) {
+      return new Error(`图片读取失败: ${errorMessage}`);
+    } else if (errorMessage.includes('不支持的图片类型') || errorMessage.includes('图片格式')) {
+      return new Error(`图片格式不支持: ${errorMessage}`);
+    } else if (errorMessage.includes('图片文件过大') || errorMessage.includes('文件大小')) {
+      return new Error(`图片文件过大: ${errorMessage}`);
+    }
+
+    // 如果已经是明确的错误信息，直接返回
+    if (errorMessage.includes('AI识别失败') || errorMessage.includes('认证失败')) {
       return error;
     }
+
+    // 否则包装成更详细的错误信息
+    return new Error(`AI识别失败: ${errorMessage}`);
   }
 
   /**

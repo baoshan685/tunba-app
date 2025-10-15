@@ -2,7 +2,8 @@ import router from '@ohos.router';
 import { TabBar } from '../components/TabBar';
 import { StyleConstants } from '../common/StyleConstants';
 import { StatusIcon, Icon } from '../components/IconComponents';
-import { IconConstants } from '../common/IconConstants';
+import { ModernIconConstants } from "../common/ModernIconConstants";
+import { CompatibleIcon } from "../components/CompatibleIcon";
 import { navigationManager } from '../common/NavigationManager';
 import { COMMON_LOCATIONS } from '../utils/Constants';
 import { createAuthStore, AuthStore, getGlobalAuthStore } from '../store/AuthStore';
@@ -48,9 +49,9 @@ struct LocationManagement {
     Column() {
       // 顶部标题栏
       Row() {
-        Image(IconConstants.ICON_BACK)
-          .width(24)
-          .height(24)
+        Text('←')
+          .fontSize(24)
+          .fontColor(StyleConstants.PRIMARY_COLOR)
           .onClick(() => {
             router.back();
           });
@@ -62,9 +63,9 @@ struct LocationManagement {
           .layoutWeight(1)
           .textAlign(TextAlign.Center);
 
-        Image(IconConstants.ICON_ADD)
-          .width(24)
-          .height(24)
+        Text('+')
+          .fontSize(24)
+          .fontColor(StyleConstants.PRIMARY_COLOR)
           .onClick(() => {
             this.showAddLocationDialog();
           });
@@ -177,12 +178,10 @@ struct LocationManagement {
 
       if (this.locations.length === 0) {
         Column() {
-          Icon({
-            icon: IconConstants.ICON_SEARCH,
-            iconSize: 'xlarge',
-            color: StyleConstants.PRIMARY_COLOR
-          })
-            .margin({ bottom: 16 });
+          Text('🔍')
+          .fontSize(28)
+          .fontColor(StyleConstants.PRIMARY_COLOR)
+          .margin({ bottom: 16 });
 
           Text('暂无位置信息')
             .fontSize(16)
@@ -217,11 +216,9 @@ struct LocationManagement {
     Column() {
       Row() {
         Column() {
-          Icon({
-            icon: IconConstants.ICON_SEARCH,
-            iconSize: 'large',
-            color: StyleConstants.PRIMARY_COLOR
-          })
+          Text('🔍')
+            .fontSize(24)
+            .fontColor(StyleConstants.PRIMARY_COLOR)
             .margin({ bottom: 4 });
 
           Text(location.name)

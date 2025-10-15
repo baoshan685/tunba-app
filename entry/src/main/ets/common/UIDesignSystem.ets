@@ -1,3 +1,5 @@
+import { ModernIconConstants } from "../common/ModernIconConstants";
+import { CompatibleIcon } from "./CompatibleIcon";
 /**
  * UI设计系统规范
  * 统一管理设计原则、组件规范和使用指南
@@ -319,7 +321,7 @@ export class UIDesignSystem {
       ICON: {
         USAGE: '基础图标组件，用于显示单个图标',
         PROPS: 'icon, size, color, clickable, onClick',
-        EXAMPLE: 'Icon({ icon: IconConstants.ICON_ADD })'
+        EXAMPLE: 'Icon({ icon: ModernIconConstants.ICON_ADD })'
       },
       STATUS_ICON: {
         USAGE: '状态图标组件，根据状态类型自动选择图标',
@@ -334,7 +336,7 @@ export class UIDesignSystem {
       ICON_BUTTON: {
         USAGE: '图标按钮组件，结合图标和按钮功能',
         PROPS: 'icon, size, color, backgroundColor',
-        EXAMPLE: 'IconButton({ icon: IconConstants.ICON_ADD })'
+        EXAMPLE: 'IconButton({ icon: ModernIconConstants.ICON_ADD })'
       }
     }
   };

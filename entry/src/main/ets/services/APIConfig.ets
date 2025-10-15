@@ -7,6 +7,8 @@
 interface Endpoints {
   AI_RECOGNIZE_ITEM: string;
   AI_RECOGNIZE_ORDER: string;
+  AI_RECOGNIZE_MULTI_ORDER: string;
+  AI_PHYSICAL_RECOGNIZE: string;
   AI_STATUS: string;
   AUTH_LOGIN: string;
   AUTH_REGISTER: string;
@@ -73,6 +75,8 @@ export class APIConfig {
     // AI识别API
     AI_RECOGNIZE_ITEM: '/ai/recognize',
     AI_RECOGNIZE_ORDER: '/ai/photo-recognize',
+    AI_RECOGNIZE_MULTI_ORDER: '/ai/multi-recognize',
+    AI_PHYSICAL_RECOGNIZE: '/ai/physical-recognize',
     AI_STATUS: '/ai/status',
 
     // 用户认证API
@@ -83,8 +87,8 @@ export class APIConfig {
     AUTH_REFRESH_TOKEN: '/auth/refresh',
 
     // 用户管理API
-    USER_PROFILE: '/user/profile',
-    USER_UPDATE: '/user/update',
+    USER_PROFILE: '/auth/me',
+    USER_UPDATE: '/users/profile',
 
     // 物品管理API
     ITEMS: '/items',

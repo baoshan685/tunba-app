@@ -1,7 +1,8 @@
 import router from '@ohos.router';
 import { TabBar } from '../components/TabBar';
 import { StyleConstants } from '../common/StyleConstants';
-import { IconConstants } from '../common/IconConstants';
+import { ModernIconConstants } from "../common/ModernIconConstants";
+import { CompatibleIcon } from "../components/CompatibleIcon";
 import { navigationManager } from '../common/NavigationManager';
 import { createAuthStore, AuthStore, getGlobalAuthStore } from '../store/AuthStore';
 import { itemStore } from '../store/ItemStore';
@@ -81,10 +82,9 @@ struct Profile {
 
         // 设置按钮
         Button() {
-          Image($r('app.media.ic_settings'))
-            .width(20)
-            .height(20)
-            .fillColor('#666666')
+          Text('⚙️')
+            .fontSize(20)
+            .fontColor('#666666')
         }
         .width(28)
         .height(28)
@@ -113,10 +113,8 @@ struct Profile {
             Row() {
               // 头像
               Column() {
-                Image($r('app.media.ic_profile'))
-                  .width(32)
-                  .height(32)
-                  .fillColor('#FFFFFF')
+                Text('👤')
+                  .fontSize(32)
               }
               .width(64)
               .height(64)
@@ -137,10 +135,9 @@ struct Profile {
                   Blank()
 
                   // 右侧箭头
-                  Image($r('app.media.ic_arrow_right'))
-                    .width(20)
-                    .height(20)
-                    .fillColor('#94A3B8')
+                  Text('➡️')
+                    .fontSize(20)
+                    .fontColor('#94A3B8')
                 }
                 .width('100%')
 
@@ -271,37 +268,37 @@ struct Profile {
   @Builder MenuSection() {
     Column() {
       // 编辑资料
-      this.MenuItem('编辑资料', '修改个人信息', $r('app.media.ic_edit'), () => {
+      this.MenuItem('编辑资料', '修改个人信息', '✏️', () => {
         console.log('编辑资料');
       });
 
       // 位置管理
-      this.MenuItem('位置管理', '管理存放位置', $r('app.media.ic_more'), () => {
+      this.MenuItem('位置管理', '管理存放位置', '📍', () => {
         console.log('位置管理');
       });
 
       // 提醒管理
-      this.MenuItem('提醒管理', '管理提醒规则设置', $r('app.media.ic_notification'), () => {
+      this.MenuItem('提醒管理', '管理提醒规则设置', '🔔', () => {
         console.log('提醒管理');
       });
 
       // 应用设置
-      this.MenuItem('应用设置', '偏好和配置', $r('app.media.ic_settings'), () => {
+      this.MenuItem('应用设置', '偏好和配置', '⚙️', () => {
         console.log('应用设置');
       });
 
       // 帮助中心
-      this.MenuItem('帮助中心', '常见问题和支持', $r('app.media.ic_more'), () => {
+      this.MenuItem('帮助中心', '常见问题和支持', '❓', () => {
         console.log('帮助中心');
       });
 
       // 隐私设置
-      this.MenuItem('隐私设置', '数据和隐私管理', $r('app.media.ic_settings'), () => {
+      this.MenuItem('隐私设置', '数据和隐私管理', '🔒', () => {
         console.log('隐私设置');
       });
 
       // 退出登录
-      this.MenuItemLogout('退出登录', $r('app.media.ic_more'), () => {
+      this.MenuItemLogout('退出登录', '🚪', () => {
         this.handleLogout();
       });
     }
@@ -310,14 +307,20 @@ struct Profile {
     .margin({ top: 16 })
   }
 
-  @Builder MenuItem(title: string, subtitle: string, icon: Resource, onClick: () => void) {
+  @Builder MenuItem(title: string, subtitle: string, icon: Resource | string, onClick: () => void) {
     Row() {
       // 图标背景
       Column() {
-        Image(icon)
-          .width(20)
-          .height(20)
-          .fillColor('#666666')
+        // 优先使用表情符号图标
+        if (typeof icon === 'string' && icon.length <= 2) {
+          Text(icon)
+            .fontSize(20)
+            .fontColor('#666666');
+        } else {
+          Text('📋')
+              .fontSize(20)
+              .fontColor('#666666')
+        }
       }
       .width(40)
       .height(40)
@@ -348,10 +351,9 @@ struct Profile {
       .alignItems(HorizontalAlign.Start)
 
       // 右侧箭头
-      Image($r('app.media.ic_arrow_right'))
-        .width(16)
-        .height(16)
-        .fillColor('#94A3B8')
+      Text('➡️')
+        .fontSize(16)
+        .fontColor('#94A3B8')
     }
     .width('100%')
     .height(73)
@@ -371,14 +373,20 @@ struct Profile {
     .onClick(onClick)
   }
 
-  @Builder MenuItemLogout(title: string, icon: Resource, onClick: () => void) {
+  @Builder MenuItemLogout(title: string, icon: Resource | string, onClick: () => void) {
     Row() {
       // 图标背景 - 红色背景用于退出登录
       Column() {
-        Image(icon)
-          .width(20)
-          .height(20)
-          .fillColor('#E7000B')
+        // 优先使用表情符号图标
+        if (typeof icon === 'string' && icon.length <= 2) {
+          Text(icon)
+            .fontSize(20)
+            .fontColor('#E7000B');
+        } else {
+          Text('🚪')
+              .fontSize(20)
+              .fontColor('#E7000B')
+        }
       }
       .width(40)
       .height(40)
@@ -398,10 +406,9 @@ struct Profile {
       Blank()
 
       // 右侧箭头
-      Image($r('app.media.ic_arrow_right'))
-        .width(16)
-        .height(16)
-        .fillColor('#94A3B8')
+      Text('➡️')
+        .fontSize(16)
+        .fontColor('#94A3B8')
     }
     .width('100%')
     .height(73)

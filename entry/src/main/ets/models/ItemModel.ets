@@ -1,10 +1,12 @@
-// 物品状态枚举
+// 物品状态枚举 - 对应服务器端枚举
 export enum ItemStatus {
   NORMAL = 'normal',
-  EXPIRING_SOON = 'expiring_soon',
+  EXPIRING = 'expiring',
   EXPIRED = 'expired',
-  USED_UP = 'used_up',
-  EXPIRING = 'expiring'
+  USED = 'used',
+  // 兼容性别名 - 支持旧代码
+  EXPIRING_SOON = 'expiring',
+  USED_UP = 'used'
 }
 
 // 物品接口
@@ -15,6 +17,7 @@ export interface Item {
   quantity: number | string;
   unit: string;
   location: string;
+  subLocation?: string;
   brand?: string;
   price?: number | string;
   purchaseDate: string;

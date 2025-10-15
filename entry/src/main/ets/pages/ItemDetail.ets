@@ -1,11 +1,14 @@
 import router from '@ohos.router';
 import { itemStore } from '../store/ItemStore';
-import { ItemCard } from '../components/ItemCard';
 import { formatRelativeTime, formatQuantity } from '../utils/DateUtils';
 import { ItemStatus, Item, ConsumptionRate } from '../models/ItemModel';
 import { createAuthStore, AuthStore } from '../store/AuthStore';
 import { StorageService } from '../services/StorageService';
 import { Context } from '@kit.AbilityKit';
+import { ModernColors, ModernTypography, ModernSpacing, ModernRadius, ModernShadows } from '../common/ModernDesignSystem';
+import { ModernIconConstants } from "../common/ModernIconConstants";
+import { CompatibleIcon } from "../components/CompatibleIcon";
+import { Icon } from '../components/IconComponents';
 
 interface RouterParams {
   itemId: string;
@@ -34,238 +37,650 @@ struct ItemDetail {
   build() {
     Column() {
       if (this.loading) {
-        Column() {
-          LoadingProgress()
-            .width(32)
-            .height(32);
-
-          Text('加载中...')
-            .fontSize(14)
-            .fontColor('#6B7280')
-            .margin({ top: 8 });
-        }
-        .width('100%')
-        .height('100%')
-        .justifyContent(FlexAlign.Center);
+        this.LoadingView();
       } else if (!this.item) {
-        Column() {
-          Text('物品不存在')
-            .fontSize(16)
-            .fontColor('#6B7280');
-
-          Button('返回')
-            .fontSize(14)
-            .fontColor('#3B82F6')
-            .backgroundColor('transparent')
-            .margin({ top: 16 })
-            .onClick(() => {
-              router.back();
-            });
-        }
-        .width('100%')
-        .height('100%')
-        .justifyContent(FlexAlign.Center);
+        this.EmptyView();
       } else {
         Column() {
-          // 顶部标题栏
-          Row() {
-            Button('返回')
-              .fontSize(14)
-              .fontColor('#3B82F6')
-              .backgroundColor('transparent')
-              .onClick(() => {
-                router.back();
-              });
+          // 顶部导航栏 - 按Figma设计
+          this.ModernHeader();
 
-            Text('物品详情')
-              .fontSize(18)
-              .fontWeight(FontWeight.Bold)
-              .fontColor('#1F2937')
-              .layoutWeight(1)
-              .textAlign(TextAlign.Center);
-
-            Button('编辑')
-              .fontSize(14)
-              .fontColor('#3B82F6')
-              .backgroundColor('transparent')
-              .onClick(() => {
-                // 导航到编辑页面
-                router.pushUrl({
-                  url: 'pages/EditItem',
-                  params: { itemId: this.item!.id }
-                }).catch((error: Error) => {
-                  console.error('导航到编辑页面失败:', error);
-                });
-              });
-          }
-          .width('100%')
-          .padding(16)
-          .backgroundColor('#FFFFFF');
-
+          // 主要内容区域
           Scroll() {
             Column() {
-              // 物品卡片
-              ItemCard({ item: this.item! })
-                .margin({ left: 16, right: 16, top: 16 });
+              // 基本信息卡片
+              this.BasicInfoCard();
 
-              // 详细信息
-              Column() {
-                Text('详细信息')
-                  .fontSize(16)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor('#1F2937')
-                  .margin({ bottom: 12 });
+              // 库存价值卡片
+              this.InventoryValueCard();
 
-                // 分类
-                this.DetailRow('分类', this.item!.category);
+              // 存放位置卡片
+              this.LocationCard();
 
-                // 品牌
-                if (this.item!.brand) {
-                  this.DetailRow('品牌', this.item!.brand);
-                }
+              // 日期信息卡片
+              this.DateInfoCard();
 
-                // 价格
-                if (this.item!.price) {
-                  this.DetailRow('价格', this.formatPrice(this.item!.price));
-                }
+              // 消耗统计卡片
+              this.ConsumptionStatsCard();
 
-                // 数量
-                this.DetailRow('数量', formatQuantity(typeof this.item!.quantity === 'string' ? parseFloat(this.item!.quantity) : this.item!.quantity, this.item!.unit));
+              // 价格信息卡片
+              this.PriceInfoCard();
 
-                // 位置
-                this.DetailRow('存储位置', this.item!.location);
+              // 操作按钮区域
+              this.ActionButtons();
 
-                // 购买日期
-                this.DetailRow('购买日期', this.item!.purchaseDate);
-
-                // 到期日期
-                if (this.item!.expiryDate) {
-                  this.DetailRow('到期日期', `${this.item!.expiryDate} (${formatRelativeTime(this.item!.expiryDate)})`);
-                }
-
-                // 状态
-                this.DetailRow('状态', this.getStatusText(this.item!.status), this.getStatusColor(this.item!.status));
-
-                // 消耗速度信息
-                if (this.item!.consumptionRate) {
-                  this.DetailRow('消耗速度', this.formatConsumptionRate(this.item!.consumptionRate));
-                }
-
-                // 自动消耗状态
-                if (this.item!.autoConsumption) {
-                  this.DetailRow('自动消耗', this.item!.autoConsumption.enabled ? '已启用' : '已禁用');
-                  if (this.item!.autoConsumption.enabled && this.item!.autoConsumption.lastProcessedAt) {
-                    this.DetailRow('上次处理', this.item!.autoConsumption.lastProcessedAt);
-                  }
-                }
-
-                // 条码信息
-                if (this.item!.barcode) {
-                  this.DetailRow('条码', this.item!.barcode);
-                }
-
-                // 标签
-                if (this.item!.tags && this.item!.tags.length > 0) {
-                  this.DetailRow('标签', this.item!.tags.join(', '));
-                }
-
-                // 创建时间
-                this.DetailRow('添加时间', this.item!.createdAt);
-
-                // 更新时间
-                if (this.item!.updatedAt !== this.item!.createdAt) {
-                  this.DetailRow('更新时间', this.item!.updatedAt);
-                }
-              }
-              .width('100%')
-              .padding(16)
-              .backgroundColor('#FFFFFF')
-              .borderRadius(8)
-              .margin({ left: 16, right: 16, top: 16 });
-
-              // 备注
-              if (this.item!.notes) {
-                Column() {
-                  Text('备注')
-                    .fontSize(16)
-                    .fontWeight(FontWeight.Bold)
-                    .fontColor('#1F2937')
-                    .margin({ bottom: 12 });
-
-                  Text(this.item!.notes)
-                    .fontSize(14)
-                    .fontColor('#374151')
-                    .lineHeight(20);
-                }
-                .width('100%')
-                .padding(16)
-                .backgroundColor('#FFFFFF')
-                .borderRadius(8)
-                .margin({ left: 16, right: 16, top: 16 });
-              }
-
-              // 操作按钮
-              Column() {
-                // 使用记录按钮
-                Button('添加使用记录')
-                  .fontSize(14)
-                  .fontColor('#FFFFFF')
-                  .backgroundColor('#3B82F6')
-                  .borderRadius(8)
-                  .padding({ left: 16, right: 16, top: 8, bottom: 8 })
-                  .width('100%')
-                  .margin({ bottom: 8 })
-                  .onClick(() => {
-                    // TODO: 实现使用记录功能
-                  });
-
-                // 删除按钮
-                Button('删除物品')
-                  .fontSize(14)
-                  .fontColor('#FFFFFF')
-                  .backgroundColor('#EF4444')
-                  .borderRadius(8)
-                  .padding({ left: 16, right: 16, top: 8, bottom: 8 })
-                  .width('100%')
-                  .onClick(() => {
-                    this.showDeleteDialog = true;
-                  });
-              }
-              .width('100%')
-              .padding(16)
-              .backgroundColor('#FFFFFF')
-              .borderRadius(8)
-              .margin({ left: 16, right: 16, top: 16, bottom: 32 });
+              // 底部间距
+              Blank()
+                .height(80)
             }
-            .width('100%');
+            .width('100%')
+            .padding({ left: ModernSpacing.MD, right: ModernSpacing.MD });
           }
-          .layoutWeight(1);
+          .layoutWeight(1)
+          .scrollBar(BarState.Off);
         }
         .width('100%')
         .height('100%')
-        .backgroundColor('#F9FAFB');
+        .backgroundColor(ModernColors.BACKGROUND_ALT);
       }
     }
     .width('100%')
     .height('100%');
   }
 
-  @Builder DetailRow(label: string, value: string, valueColor?: string) {
+  @Builder ModernHeader() {
     Row() {
-      Text(label)
-        .fontSize(14)
-        .fontColor('#6B7280')
-        .width(80);
+      // 左侧：返回按钮和标题
+      Row() {
+        Button() {
+          Text('←')
+            .fontSize(20)
+            .fontColor(ModernColors.ON_SURFACE)
+        }
+        .width(28)
+        .height(28)
+        .backgroundColor(Color.Transparent)
+        .onClick(() => {
+          router.back();
+        });
 
-      Text(value)
-        .fontSize(14)
-        .fontColor(valueColor || '#374151')
-        .fontWeight(FontWeight.Medium)
-        .layoutWeight(1);
+        Text('物品详情')
+          .fontSize(ModernTypography.TITLE_MEDIUM)
+          .fontWeight(ModernTypography.WEIGHT_MEDIUM)
+          .fontColor(ModernColors.ON_SURFACE)
+          .margin({ left: ModernSpacing.SM });
+      }
+      .layoutWeight(1);
+
+      // 右侧：操作按钮
+      Row() {
+        // 消耗按钮
+        Button('消耗')
+          .fontSize(ModernTypography.BODY_SMALL)
+          .fontColor(ModernColors.PRIMARY)
+          .backgroundColor(ModernColors.PRIMARY_CONTAINER)
+          .borderRadius(ModernRadius.FULL)
+          .padding({
+            left: ModernSpacing.MD,
+            right: ModernSpacing.MD,
+            top: ModernSpacing.SM,
+            bottom: ModernSpacing.SM
+          })
+          .onClick(() => {
+            // TODO: 实现消耗功能
+          });
+
+        // 编辑按钮
+        Button('编辑')
+          .fontSize(ModernTypography.BODY_SMALL)
+          .fontColor(ModernColors.ON_SURFACE_VARIANT)
+          .backgroundColor(ModernColors.SURFACE_CONTAINER)
+          .borderRadius(ModernRadius.FULL)
+          .padding({
+            left: ModernSpacing.MD,
+            right: ModernSpacing.MD,
+            top: ModernSpacing.SM,
+            bottom: ModernSpacing.SM
+          })
+          .margin({ left: ModernSpacing.SM })
+          .onClick(() => {
+            router.pushUrl({
+              url: 'pages/EditItem',
+              params: { itemId: this.item!.id }
+            }).catch((error: Error) => {
+              console.error('导航到编辑页面失败:', error);
+            });
+          });
+      }
     }
     .width('100%')
-    .justifyContent(FlexAlign.Start)
-    .margin({ bottom: 8 });
+    .padding(ModernSpacing.MD)
+    .backgroundColor(ModernColors.SURFACE)
+    .shadow({ radius: 4, color: 'rgba(0, 0, 0, 0.1)', offsetX: 0, offsetY: 2 });
+  }
+
+  @Builder LoadingView() {
+    Column() {
+      LoadingProgress()
+        .width(32)
+        .height(32)
+        .color(ModernColors.PRIMARY);
+
+      Text('加载中...')
+        .fontSize(ModernTypography.BODY_MEDIUM)
+        .fontColor(ModernColors.ON_SURFACE_VARIANT)
+        .margin({ top: ModernSpacing.SM });
+    }
+    .width('100%')
+    .height('100%')
+    .justifyContent(FlexAlign.Center);
+  }
+
+  @Builder EmptyView() {
+    Column() {
+      Text('物品不存在')
+        .fontSize(ModernTypography.TITLE_MEDIUM)
+        .fontColor(ModernColors.ON_SURFACE_VARIANT);
+
+      Button('返回')
+        .fontSize(ModernTypography.BODY_MEDIUM)
+        .fontColor(ModernColors.PRIMARY)
+        .backgroundColor(Color.Transparent)
+        .margin({ top: ModernSpacing.MD })
+        .onClick(() => {
+          router.back();
+        });
+    }
+    .width('100%')
+    .height('100%')
+    .justifyContent(FlexAlign.Center);
+  }
+
+  @Builder BasicInfoCard() {
+    Column() {
+      // 标题行
+      Row() {
+        Column() {
+          Text(this.item!.name)
+            .fontSize(ModernTypography.HEADLINE_SMALL)
+            .fontWeight(ModernTypography.WEIGHT_BOLD)
+            .fontColor(ModernColors.ON_SURFACE);
+
+          Text(`${this.item!.brand || '未知品牌'} · ${this.item!.category}`)
+            .fontSize(ModernTypography.BODY_LARGE)
+            .fontColor(ModernColors.ON_SURFACE_VARIANT)
+            .margin({ top: ModernSpacing.XS });
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1);
+
+        // 状态标签
+        this.StatusBadge();
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.SpaceBetween);
+    }
+    .width('100%')
+    .padding(ModernSpacing.MD)
+    .backgroundColor(ModernColors.SURFACE)
+    .borderRadius(ModernRadius.XXL)
+    .margin({ bottom: ModernSpacing.MD });
+  }
+
+  @Builder StatusBadge() {
+    Row() {
+      Text(this.getStatusText(this.item!.status))
+        .fontSize(ModernTypography.BODY_SMALL)
+        .fontWeight(ModernTypography.WEIGHT_MEDIUM)
+        .fontColor(this.getStatusColor(this.item!.status))
+        .padding({
+          left: ModernSpacing.SM,
+          right: ModernSpacing.SM,
+          top: ModernSpacing.XS,
+          bottom: ModernSpacing.XS
+        })
+        .backgroundColor(this.getStatusBgColor(this.item!.status))
+        .borderRadius(ModernRadius.FULL);
+    }
+  }
+
+  @Builder InventoryValueCard() {
+    Column() {
+      Row() {
+        // 当前库存
+        Column() {
+          Row() {
+            Text('📦')
+              .fontSize(16)
+              .fontColor(ModernColors.ON_SURFACE_VARIANT);
+
+            Text('当前库存')
+              .fontSize(ModernTypography.BODY_SMALL)
+              .fontWeight(ModernTypography.WEIGHT_MEDIUM)
+              .fontColor(ModernColors.ON_SURFACE_VARIANT)
+              .margin({ left: ModernSpacing.XS });
+          }
+          .width('100%')
+          .margin({ bottom: ModernSpacing.XS });
+
+          Text(formatQuantity(
+            typeof this.item!.quantity === 'string' ? parseFloat(this.item!.quantity) : this.item!.quantity,
+            this.item!.unit
+          ))
+            .fontSize(ModernTypography.TITLE_MEDIUM)
+            .fontWeight(ModernTypography.WEIGHT_BOLD)
+            .fontColor(ModernColors.ON_SURFACE);
+        }
+        .width('50%')
+        .alignItems(HorizontalAlign.Start);
+
+        // 总价值
+        Column() {
+          Row() {
+            Text('💰')
+              .fontSize(16)
+              .fontColor(ModernColors.ON_SURFACE_VARIANT);
+
+            Text('总价值')
+              .fontSize(ModernTypography.BODY_SMALL)
+              .fontWeight(ModernTypography.WEIGHT_MEDIUM)
+              .fontColor(ModernColors.ON_SURFACE_VARIANT)
+              .margin({ left: ModernSpacing.XS });
+          }
+          .width('100%')
+          .margin({ bottom: ModernSpacing.XS });
+
+          Text(this.calculateTotalValue())
+            .fontSize(ModernTypography.TITLE_MEDIUM)
+            .fontWeight(ModernTypography.WEIGHT_BOLD)
+            .fontColor(ModernColors.ON_SURFACE);
+        }
+        .width('50%')
+        .alignItems(HorizontalAlign.Start);
+      }
+      .width('100%')
+      .padding(ModernSpacing.MD)
+      .backgroundColor(ModernColors.SURFACE_CONTAINER)
+      .borderRadius(ModernRadius.LG);
+    }
+    .width('100%')
+    .margin({ bottom: ModernSpacing.MD });
+  }
+
+  @Builder LocationCard() {
+    Column() {
+      // 标题
+      Row() {
+        Column() {
+          Text('📍')
+            .fontSize(20)
+            .fontColor(ModernColors.WARNING)
+        }
+        .width(32)
+        .height(32)
+        .backgroundColor(ModernColors.WARNING_BG)
+        .borderRadius(ModernRadius.MD)
+        .justifyContent(FlexAlign.Center);
+
+        Text('存放位置')
+          .fontSize(ModernTypography.TITLE_SMALL)
+          .fontWeight(ModernTypography.WEIGHT_MEDIUM)
+          .fontColor(ModernColors.ON_SURFACE)
+          .margin({ left: ModernSpacing.SM });
+      }
+      .width('100%')
+      .margin({ bottom: ModernSpacing.MD });
+
+      // 位置信息
+      Row() {
+        Column() {
+          Text('主位置')
+            .fontSize(ModernTypography.BODY_SMALL)
+            .fontColor(ModernColors.ON_SURFACE_VARIANT_MEDIUM)
+            .margin({ bottom: ModernSpacing.XS });
+
+          Text(this.item!.location)
+            .fontSize(ModernTypography.BODY_LARGE)
+            .fontWeight(ModernTypography.WEIGHT_MEDIUM)
+            .fontColor(ModernColors.ON_SURFACE);
+        }
+        .width('50%')
+        .alignItems(HorizontalAlign.Start);
+
+        Column() {
+          Text('备注')
+            .fontSize(ModernTypography.BODY_SMALL)
+            .fontColor(ModernColors.ON_SURFACE_VARIANT_MEDIUM)
+            .margin({ bottom: ModernSpacing.XS });
+
+          Text('未设置')
+            .fontSize(ModernTypography.BODY_LARGE)
+            .fontWeight(ModernTypography.WEIGHT_MEDIUM)
+            .fontColor(ModernColors.ON_SURFACE);
+        }
+        .width('50%')
+        .alignItems(HorizontalAlign.Start);
+      }
+      .width('100%');
+    }
+    .width('100%')
+    .padding(ModernSpacing.MD)
+    .backgroundColor(ModernColors.SURFACE)
+    .borderRadius(ModernRadius.XXL)
+    .margin({ bottom: ModernSpacing.MD });
+  }
+
+  @Builder DateInfoCard() {
+    Column() {
+      // 标题
+      Row() {
+        Column() {
+          Text('✅')
+            .fontSize(20)
+            .fontColor(ModernColors.SUCCESS)
+        }
+        .width(32)
+        .height(32)
+        .backgroundColor(ModernColors.SUCCESS_BG)
+        .borderRadius(ModernRadius.MD)
+        .justifyContent(FlexAlign.Center);
+
+        Text('日期信息')
+          .fontSize(ModernTypography.TITLE_SMALL)
+          .fontWeight(ModernTypography.WEIGHT_MEDIUM)
+          .fontColor(ModernColors.ON_SURFACE)
+          .margin({ left: ModernSpacing.SM });
+      }
+      .width('100%')
+      .margin({ bottom: ModernSpacing.MD });
+
+      // 日期信息行
+      Row() {
+        Column() {
+          Text('购买日期')
+            .fontSize(ModernTypography.BODY_SMALL)
+            .fontColor(ModernColors.ON_SURFACE_VARIANT_MEDIUM)
+            .margin({ bottom: ModernSpacing.XS });
+
+          Text(this.item!.purchaseDate || '未知')
+            .fontSize(ModernTypography.BODY_LARGE)
+            .fontWeight(ModernTypography.WEIGHT_MEDIUM)
+            .fontColor(ModernColors.ON_SURFACE);
+        }
+        .width('50%')
+        .alignItems(HorizontalAlign.Start);
+
+        Column() {
+          Text('购买日期')
+            .fontSize(ModernTypography.BODY_SMALL)
+            .fontColor(ModernColors.ON_SURFACE_VARIANT_MEDIUM)
+            .margin({ bottom: ModernSpacing.XS });
+
+          Text(this.item!.purchaseDate || '未知')
+            .fontSize(ModernTypography.BODY_LARGE)
+            .fontWeight(ModernTypography.WEIGHT_MEDIUM)
+            .fontColor(ModernColors.ON_SURFACE);
+        }
+        .width('50%')
+        .alignItems(HorizontalAlign.Start);
+      }
+      .width('100%')
+      .margin({ bottom: ModernSpacing.MD });
+
+      // 第二行日期信息
+      if (this.item!.expiryDate) {
+        Row() {
+          Column() {
+            Text('到期日期')
+              .fontSize(ModernTypography.BODY_SMALL)
+              .fontColor(ModernColors.ON_SURFACE_VARIANT_MEDIUM)
+              .margin({ bottom: ModernSpacing.XS });
+
+            Text(this.item!.expiryDate)
+              .fontSize(ModernTypography.BODY_LARGE)
+              .fontWeight(ModernTypography.WEIGHT_MEDIUM)
+              .fontColor(ModernColors.DANGER);
+          }
+          .width('50%')
+          .alignItems(HorizontalAlign.Start);
+
+          Column() {
+            Text('剩余天数')
+              .fontSize(ModernTypography.BODY_SMALL)
+              .fontColor(ModernColors.ON_SURFACE_VARIANT_MEDIUM)
+              .margin({ bottom: ModernSpacing.XS });
+
+            Text(formatRelativeTime(this.item!.expiryDate))
+              .fontSize(ModernTypography.BODY_LARGE)
+              .fontWeight(ModernTypography.WEIGHT_MEDIUM)
+              .fontColor(ModernColors.WARNING);
+          }
+          .width('50%')
+          .alignItems(HorizontalAlign.Start);
+        }
+        .width('100%');
+      }
+    }
+    .width('100%')
+    .padding(ModernSpacing.MD)
+    .backgroundColor(ModernColors.SURFACE)
+    .borderRadius(ModernRadius.XXL)
+    .margin({ bottom: ModernSpacing.MD });
+  }
+
+  @Builder ConsumptionStatsCard() {
+    Column() {
+      // 标题行
+      Row() {
+        Row() {
+          Column() {
+            Text('📊')
+              .fontSize(20)
+              .fontColor(ModernColors.DANGER)
+          }
+          .width(32)
+          .height(32)
+          .backgroundColor(ModernColors.DANGER_BG)
+          .borderRadius(ModernRadius.MD)
+          .justifyContent(FlexAlign.Center);
+
+          Text('消耗统计')
+            .fontSize(ModernTypography.TITLE_SMALL)
+            .fontWeight(ModernTypography.WEIGHT_MEDIUM)
+            .fontColor(ModernColors.ON_SURFACE)
+            .margin({ left: ModernSpacing.SM });
+        }
+        .layoutWeight(1);
+
+        // 历史记录按钮
+        Button() {
+          Row() {
+            Text('→')
+              .fontSize(16)
+              .fontColor(ModernColors.PRIMARY);
+
+            Text('历史记录')
+              .fontSize(ModernTypography.BODY_SMALL)
+              .fontWeight(ModernTypography.WEIGHT_MEDIUM)
+              .fontColor(ModernColors.PRIMARY)
+              .margin({ left: ModernSpacing.XS });
+          }
+        }
+        .backgroundColor(Color.Transparent)
+        .onClick(() => {
+          // TODO: 导航到历史记录页面
+        });
+      }
+      .width('100%')
+      .margin({ bottom: ModernSpacing.MD });
+
+      // 统计信息
+      Row() {
+        // 平均日消耗
+        Column() {
+          Text('平均日消耗')
+            .fontSize(ModernTypography.BODY_SMALL)
+            .fontColor(ModernColors.ON_SURFACE_VARIANT_MEDIUM)
+            .margin({ bottom: ModernSpacing.XS });
+
+          if (this.item!.consumptionRate) {
+            Text(this.formatConsumptionRate(this.item!.consumptionRate))
+              .fontSize(ModernTypography.BODY_LARGE)
+              .fontWeight(ModernTypography.WEIGHT_MEDIUM)
+              .fontColor(ModernColors.ON_SURFACE);
+          } else {
+            Text('未设置')
+              .fontSize(ModernTypography.BODY_LARGE)
+              .fontWeight(ModernTypography.WEIGHT_MEDIUM)
+              .fontColor(ModernColors.ON_SURFACE_VARIANT);
+          }
+        }
+        .width('33%')
+        .alignItems(HorizontalAlign.Start);
+
+        // 预计用完
+        Column() {
+          Text('预计用完')
+            .fontSize(ModernTypography.BODY_SMALL)
+            .fontColor(ModernColors.ON_SURFACE_VARIANT_MEDIUM)
+            .margin({ bottom: ModernSpacing.XS });
+
+          Text(this.calculateExhaustionDate())
+            .fontSize(ModernTypography.BODY_LARGE)
+            .fontWeight(ModernTypography.WEIGHT_MEDIUM)
+            .fontColor(ModernColors.ON_SURFACE);
+        }
+        .width('33%')
+        .alignItems(HorizontalAlign.Start);
+
+        // 自动消耗
+        Column() {
+          Text('自动消耗')
+            .fontSize(ModernTypography.BODY_SMALL)
+            .fontColor(ModernColors.ON_SURFACE_VARIANT_MEDIUM)
+            .margin({ bottom: ModernSpacing.XS });
+
+          Text(this.item!.autoConsumption?.enabled ? '已开启' : '已关闭')
+            .fontSize(ModernTypography.BODY_LARGE)
+            .fontWeight(ModernTypography.WEIGHT_MEDIUM)
+            .fontColor(this.item!.autoConsumption?.enabled ? ModernColors.SUCCESS : ModernColors.ON_SURFACE_VARIANT);
+        }
+        .width('33%')
+        .alignItems(HorizontalAlign.Start);
+      }
+      .width('100%');
+    }
+    .width('100%')
+    .padding(ModernSpacing.MD)
+    .backgroundColor(ModernColors.SURFACE)
+    .borderRadius(ModernRadius.XXL)
+    .margin({ bottom: ModernSpacing.MD });
+  }
+
+  @Builder PriceInfoCard() {
+    Column() {
+      // 标题
+      Row() {
+        Column() {
+          Text('💡')
+            .fontSize(20)
+            .fontColor(ModernColors.INFO)
+        }
+        .width(32)
+        .height(32)
+        .backgroundColor(ModernColors.INFO_BG)
+        .borderRadius(ModernRadius.MD)
+        .justifyContent(FlexAlign.Center);
+
+        Text('价格信息')
+          .fontSize(ModernTypography.TITLE_SMALL)
+          .fontWeight(ModernTypography.WEIGHT_MEDIUM)
+          .fontColor(ModernColors.ON_SURFACE)
+          .margin({ left: ModernSpacing.SM });
+      }
+      .width('100%')
+      .margin({ bottom: ModernSpacing.MD });
+
+      // 价格信息行
+      Row() {
+        Column() {
+          Text('单价')
+            .fontSize(ModernTypography.BODY_SMALL)
+            .fontColor(ModernColors.ON_SURFACE_VARIANT_MEDIUM)
+            .margin({ bottom: ModernSpacing.XS });
+
+          Text(this.item!.price ? `¥${this.item!.price}/${this.item!.unit}` : '未设置')
+            .fontSize(ModernTypography.BODY_LARGE)
+            .fontWeight(ModernTypography.WEIGHT_MEDIUM)
+            .fontColor(ModernColors.ON_SURFACE);
+        }
+        .width('50%')
+        .alignItems(HorizontalAlign.Start);
+
+        Column() {
+          Text('总价值')
+            .fontSize(ModernTypography.BODY_SMALL)
+            .fontColor(ModernColors.ON_SURFACE_VARIANT_MEDIUM)
+            .margin({ bottom: ModernSpacing.XS });
+
+          Text(this.calculateTotalValue())
+            .fontSize(ModernTypography.BODY_LARGE)
+            .fontWeight(ModernTypography.WEIGHT_MEDIUM)
+            .fontColor(ModernColors.ON_SURFACE);
+        }
+        .width('50%')
+        .alignItems(HorizontalAlign.Start);
+      }
+      .width('100%');
+    }
+    .width('100%')
+    .padding(ModernSpacing.MD)
+    .backgroundColor(ModernColors.SURFACE)
+    .borderRadius(ModernRadius.XXL)
+    .margin({ bottom: ModernSpacing.MD });
+  }
+
+  @Builder ActionButtons() {
+    Column() {
+      // 使用记录按钮
+      Button('添加使用记录')
+        .fontSize(ModernTypography.BODY_MEDIUM)
+        .fontColor(ModernColors.ON_PRIMARY)
+        .backgroundColor(ModernColors.PRIMARY)
+        .borderRadius(ModernRadius.MD)
+        .padding({
+          left: ModernSpacing.MD,
+          right: ModernSpacing.MD,
+          top: ModernSpacing.SM,
+          bottom: ModernSpacing.SM
+        })
+        .width('100%')
+        .margin({ bottom: ModernSpacing.SM })
+        .onClick(() => {
+          // TODO: 实现使用记录功能
+        });
+
+      // 删除按钮
+      Button('删除物品')
+        .fontSize(ModernTypography.BODY_MEDIUM)
+        .fontColor(ModernColors.ON_PRIMARY)
+        .backgroundColor(ModernColors.DANGER)
+        .borderRadius(ModernRadius.MD)
+        .padding({
+          left: ModernSpacing.MD,
+          right: ModernSpacing.MD,
+          top: ModernSpacing.SM,
+          bottom: ModernSpacing.SM
+        })
+        .width('100%')
+        .onClick(() => {
+          this.showDeleteDialog = true;
+        });
+    }
+    .width('100%')
+    .padding(ModernSpacing.MD)
+    .backgroundColor(ModernColors.SURFACE)
+    .borderRadius(ModernRadius.XXL);
   }
 
   @Builder DeleteDialog() {
@@ -470,5 +885,71 @@ struct ItemDetail {
       return '';
     }
     return `${rate.quantity}${rate.unit}/${rate.period}天`;
+  }
+
+  // 获取状态背景颜色
+  private getStatusBgColor(status: ItemStatus | string): string {
+    const statusStr = typeof status === 'string' ? status : String(status);
+    switch (statusStr) {
+      case ItemStatus.NORMAL:
+      case 'normal':
+        return ModernColors.SUCCESS_BG;
+      case ItemStatus.EXPIRING_SOON:
+      case 'expiring_soon':
+      case ItemStatus.EXPIRING:
+      case 'expiring':
+        return ModernColors.WARNING_BG;
+      case ItemStatus.EXPIRED:
+      case 'expired':
+        return ModernColors.DANGER_BG;
+      case ItemStatus.USED_UP:
+      case 'used_up':
+        return ModernColors.SURFACE_CONTAINER;
+      default:
+        return ModernColors.SURFACE_CONTAINER;
+    }
+  }
+
+  // 计算预计用完日期
+  private calculateExhaustionDate(): string {
+    if (!this.item!.consumptionRate || !this.item!.quantity) {
+      return '未设置';
+    }
+
+    const currentQuantity = typeof this.item!.quantity === 'string'
+      ? parseFloat(this.item!.quantity)
+      : this.item!.quantity;
+
+    const dailyConsumption = this.item!.consumptionRate.quantity;
+    const daysLeft = Math.floor(currentQuantity / dailyConsumption);
+
+    if (daysLeft <= 0) {
+      return '已用完';
+    }
+
+    const today = new Date();
+    const exhaustionDate = new Date(today.getTime() + daysLeft * 24 * 60 * 60 * 1000);
+    return exhaustionDate.toLocaleDateString('zh-CN');
+  }
+
+  // 计算总价值
+  private calculateTotalValue(): string {
+    if (!this.item!.price || !this.item!.quantity) {
+      return '未设置';
+    }
+
+    const price = typeof this.item!.price === 'string'
+      ? parseFloat(this.item!.price)
+      : this.item!.price;
+
+    const quantity = typeof this.item!.quantity === 'string'
+      ? parseFloat(this.item!.quantity)
+      : this.item!.quantity;
+
+    if (isNaN(price) || isNaN(quantity)) {
+      return '未设置';
+    }
+
+    return `¥${(price * quantity).toFixed(2)}`;
   }
 }

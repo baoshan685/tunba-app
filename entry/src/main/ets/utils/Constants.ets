@@ -24,11 +24,12 @@ export interface CategoryOption {
   label: string;
 }
 
-// 物品分类
+// 物品分类 - 对应服务器端枚举
 export const ITEM_CATEGORIES: CategoryOption[] = [
   { value: 'food', label: '食品' },
+  { value: 'daily', label: '日用品' },
+  { value: 'skincare', label: '护肤品' },
   { value: 'medicine', label: '药品' },
-  { value: 'cosmetics', label: '化妆品' },
   { value: 'cleaning', label: '清洁用品' },
   { value: 'other', label: '其他' }
 ];
@@ -39,16 +40,22 @@ export interface UnitOption {
   label: string;
 }
 
-// 物品单位
+// 物品单位 - 对应服务器端枚举
 export const ITEM_UNITS: UnitOption[] = [
   { value: '个', label: '个' },
+  { value: '包', label: '包' },
   { value: '瓶', label: '瓶' },
   { value: '盒', label: '盒' },
   { value: '袋', label: '袋' },
   { value: '罐', label: '罐' },
   { value: '支', label: '支' },
+  { value: '条', label: '条' },
+  { value: '块', label: '块' },
   { value: '片', label: '片' },
-  { value: '包', label: '包' }
+  { value: 'kg', label: 'kg' },
+  { value: 'g', label: 'g' },
+  { value: 'L', label: 'L' },
+  { value: 'ml', label: 'ml' }
 ];
 
 // 常见位置
@@ -84,10 +91,10 @@ export interface StatusOption {
   color: string;
 }
 
-// 状态选项
+// 状态选项 - 对应服务器端枚举
 export const STATUS_OPTIONS: StatusOption[] = [
   { value: 'normal', label: '正常', color: '#10B981' },
-  { value: 'expiring_soon', label: '即将到期', color: '#F59E0B' },
+  { value: 'expiring', label: '即将到期', color: '#F59E0B' },
   { value: 'expired', label: '已过期', color: '#EF4444' },
-  { value: 'used_up', label: '已用完', color: '#6B7280' }
+  { value: 'used', label: '已用完', color: '#6B7280' }
 ];

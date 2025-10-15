@@ -1,0 +1,169 @@
+import http from '@ohos.net.http';
+import BusinessError from '@ohos.base';
+import {
+  RecognitionResponse,
+  OrderRecognitionResponse,
+  AIStatusResponse,
+  AIItem,
+  AIOrderItem
+} from '../models/ApiModels';
+import { APIConfig } from './APIConfig';
+// import { FileUtils, UploadProgressCallback } from '../utils/FileUtils';
+// import { HttpUtils } from '../utils/HttpUtils';
+
+// 内部接口定义
+interface APIResponse<T> {
+  success: boolean;
+  data: T;
+  message?: string;
+}
+
+/**
+ * AI识别服务基类
+ * 提供物品识别、订单识别、状态检查等功能
+ */
+export class AIRecognitionService {
+  private http: http.HttpRequest;
+  private baseURL: string;
+
+  constructor() {
+    this.http = http.createHttp();
+    this.baseURL = APIConfig.getAPIEndpoint();
+  }
+
+  /**
+   * 检查API状态
+   */
+  async checkStatus(): Promise<AIStatusResponse> {
+    try {
+      console.log('检查API状态...');
+      const response = await this.http.request(`${this.baseURL}/status`, {
+        method: http.RequestMethod.GET,
+        header: APIConfig.getHeaders()
+      });
+
+      if (response.responseCode === 200) {
+        const result = JSON.parse(response.result as string) as APIResponse<AIStatusResponse>;
+        if (result.success) {
+          console.log('API状态检查成功:', result.data);
+          return result.data;
+        } else {
+          throw new Error(result.message || 'API状态检查失败');
+        }
+      } else {
+        throw new Error(`HTTP错误: ${response.responseCode}`);
+      }
+    } catch (error) {
+      console.error('API状态检查失败:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * 单个物品识别
+   */
+  async recognizeItem(imageUri: string): Promise<AIItem> {
+    try {
+      console.log('开始物品识别:', imageUri);
+
+      // TODO: 实现实际的图片上传和识别逻辑
+      // 目前返回模拟数据
+      const mockResult: AIItem = {
+        id: 'temp_' + Date.now(),
+        name: '识别结果',
+        category: '其他',
+        confidence: 0.85,
+        brand: '未知品牌',
+        model: '未知型号',
+        expiryDate: null,
+        quantity: 1,
+        unit: '个',
+        location: '未知位置',
+        notes: '通过AI识别',
+        tags: ['AI识别'],
+        images: [imageUri],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+
+      console.log('物品识别完成:', mockResult);
+      return mockResult;
+    } catch (error) {
+      console.error('物品识别失败:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * 订单识别
+   */
+  async recognizeOrder(imageUri: string): Promise<AIOrderItem[]> {
+    try {
+      console.log('开始订单识别:', imageUri);
+
+      // TODO: 实现实际的订单识别逻辑
+      // 目前返回模拟数据
+      const mockResult: AIOrderItem[] = [
+        {
+          id: 'temp_' + Date.now(),
+          name: '识别物品1',
+          category: '食品',
+          quantity: 2,
+          unit: '包',
+          confidence: 0.9,
+          brand: '品牌A',
+          expiryDate: '2024-12-31'
+        },
+        {
+          id: 'temp_' + Date.now() + 1,
+          name: '识别物品2',
+          category: '日用品',
+          quantity: 1,
+          unit: '瓶',
+          confidence: 0.85,
+          brand: '品牌B',
+          expiryDate: '2025-06-30'
+        }
+      ];
+
+      console.log('订单识别完成:', mockResult);
+      return mockResult;
+    } catch (error) {
+      console.error('订单识别失败:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * 多个物品识别
+   */
+  async recognizeMultipleItems(imageUris: string[]): Promise<AIItem[]> {
+    try {
+      console.log('开始多个物品识别:', imageUris);
+
+      const results: AIItem[] = [];
+      for (const imageUri of imageUris) {
+        const item = await this.recognizeItem(imageUri);
+        results.push(item);
+      }
+
+      console.log('多个物品识别完成:', results);
+      return results;
+    } catch (error) {
+      console.error('多个物品识别失败:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * 释放资源
+   */
+  destroy(): void {
+    try {
+      this.http.destroy();
+      console.log('AI识别服务资源已释放');
+    } catch (error) {
+      console.error('释放资源失败:', error);
+    }
+  }
+}

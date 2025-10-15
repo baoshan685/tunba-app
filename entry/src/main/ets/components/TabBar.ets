@@ -1,15 +1,16 @@
 import { StyleConstants } from '../common/StyleConstants';
-import { IconConstants } from '../common/IconConstants';
-import { Icon } from './IconComponents';
+import { ModernIconConstants } from '../common/ModernIconConstants';
+import { CompatibleIcon } from "./CompatibleIcon";
 import { navigationManager, TabChangeData } from '../common/NavigationManager';
 import { eventBus } from '../common/EventBus';
-import { themeManager } from '../common/ThemeManager';
 
 interface TabItem {
-  icon: Resource;
-  activeIcon: Resource;
+  icon: string;
+  activeIcon: string;
   label: string;
   route: string;
+  emojiIcon?: string;  // 表情符号图标（可选）
+  emojiActiveIcon?: string;  // 激活状态表情符号（可选）
 }
 
 @Component
@@ -58,12 +59,17 @@ export struct TabBar {
                 .opacity(0.8);
             }
 
-            Icon({
-              icon: this.currentIndex === index ? item.activeIcon : item.icon,
-              iconSize: this.currentIndex === index ? IconConstants.ICON_SIZE_LARGE : IconConstants.ICON_SIZE_MEDIUM,
-              color: this.currentIndex === index ? StyleConstants.PRIMARY_COLOR : StyleConstants.TEXT_SECONDARY,
-              clickable: false
-            });
+            // 优先使用表情符号图标（如果存在）
+            if (item.emojiIcon && item.emojiActiveIcon) {
+              Text(this.currentIndex === index ? item.emojiActiveIcon : item.emojiIcon)
+                .fontSize(this.currentIndex === index ? 28 : 24)
+                .fontColor(this.currentIndex === index ? StyleConstants.PRIMARY_COLOR : StyleConstants.TEXT_SECONDARY);
+            } else {
+              CompatibleIcon({ name: this.currentIndex === index ? item.activeIcon : item.icon, iconSize: this.currentIndex === index ? ModernIconConstants.ICON_SIZE_LG : ModernIconConstants.ICON_SIZE_MD,
+                iconColor: this.currentIndex === index ? StyleConstants.PRIMARY_COLOR : StyleConstants.TEXT_SECONDARY,
+                clickable: false
+              });
+            }
           }
           .width(48)
           .height(48)

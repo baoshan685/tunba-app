@@ -1,0 +1,338 @@
+import fs from '@ohos.file.fs';
+import image from '@ohos.multimedia.image';
+import picker from '@ohos.file.picker';
+import common from '@ohos.app.ability.common';
+import { BusinessError } from '@ohos.base';
+import { APIConfig } from '../services/APIConfig';
+
+/**
+ * 文件处理工具类
+ * 提供图片文件读取、压缩、格式转换等功能
+ */
+export class FileUtils {
+
+  /**
+   * 读取图片文件为ArrayBuffer
+   * @param filePath 文件路径
+   * @returns ArrayBuffer
+   */
+  static async readFileAsArrayBuffer(filePath: string): Promise<ArrayBuffer> {
+    try {
+      // 检查文件是否存在
+      const file = fs.openSync(filePath, fs.OpenMode.READ_ONLY);
+
+      // 获取文件大小
+      const stat = fs.statSync(filePath);
+      const fileSize = stat.size;
+
+      // 读取文件
+      const buffer = new ArrayBuffer(fileSize);
+      const readLen = fs.readSync(file.fd, buffer);
+
+      // 关闭文件
+      fs.closeSync(file);
+
+      console.log(`文件读取成功: ${filePath}, 大小: ${readLen} bytes`);
+      return buffer;
+
+    } catch (error) {
+      console.error(`读取文件失败: ${filePath}`, error);
+      throw new Error(`文件读取失败: ${error.message || error}`);
+    }
+  }
+
+  /**
+   * 读取图片文件并压缩
+   * @param filePath 文件路径
+   * @param quality 压缩质量 (0-1)
+   * @param maxWidth 最大宽度
+   * @param maxHeight 最大高度
+   * @returns 压缩后的ArrayBuffer
+   */
+  static async readAndCompressImage(
+    filePath: string,
+    quality: number = APIConfig.UPLOAD.IMAGE_QUALITY,
+    maxWidth: number = 1920,
+    maxHeight: number = 1080
+  ): Promise<ArrayBuffer> {
+    try {
+      // 创建图片源
+      const imageSource = image.createImageSource(fs.openSync(filePath, fs.OpenMode.READ_ONLY).fd);
+
+      // 获取图片信息
+      const imageInfo = await imageSource.getImageInfo();
+      console.log(`原始图片尺寸: ${imageInfo.size.width}x${imageInfo.size.height}`);
+
+      // 计算缩放比例
+      let scale = 1;
+      if (imageInfo.size.width > maxWidth || imageInfo.size.height > maxHeight) {
+        const widthScale = maxWidth / imageInfo.size.width;
+        const heightScale = maxHeight / imageInfo.size.height;
+        scale = Math.min(widthScale, heightScale);
+      }
+
+      const targetWidth = Math.round(imageInfo.size.width * scale);
+      const targetHeight = Math.round(imageInfo.size.height * scale);
+
+      // 创建像素包
+      const pixelMap = await imageSource.createPixelMap();
+
+      // 压缩图片
+      const packOpts: image.PackingOption = {
+        format: 'image/jpeg',
+        quality: Math.round(quality * 100)
+      };
+
+      const compressedBuffer = await pixelMap.pack(packOpts);
+
+      // 释放资源
+      pixelMap.release();
+
+      console.log(`图片压缩完成: ${targetWidth}x${targetHeight}, 质量: ${quality}`);
+      return compressedBuffer;
+
+    } catch (error) {
+      console.error(`图片压缩失败: ${filePath}`, error);
+      // 如果压缩失败，返回原始文件
+      return this.readFileAsArrayBuffer(filePath);
+    }
+  }
+
+  /**
+   * 创建multipart/form-data格式的数据
+   * @param imageBuffer 图片数据
+   * @param fileName 文件名
+   * @param fieldName 字段名
+   * @returns FormData字符串
+   */
+  static createFormData(imageBuffer: ArrayBuffer, fileName: string, fieldName: string = 'image'): string {
+    const boundary = '----WebKitFormBoundary' + Math.random().toString(36).substring(2);
+
+    const header = [
+      `--${boundary}`,
+      `Content-Disposition: form-data; name="${fieldName}"; filename="${fileName}"`,
+      'Content-Type: image/jpeg',
+      '',
+      ''
+    ].join('\r\n');
+
+    const footer = `\r\n--${boundary}--\r\n`;
+
+    // 将ArrayBuffer转换为字符串
+    const uint8Array = new Uint8Array(imageBuffer);
+    let binaryString = '';
+    for (let i = 0; i < uint8Array.length; i++) {
+      binaryString += String.fromCharCode(uint8Array[i]);
+    }
+
+    return header + binaryString + footer;
+  }
+
+  /**
+   * 创建二进制FormData数据
+   * @param imageBuffer 图片数据
+   * @param fileName 文件名
+   * @param fieldName 字段名
+   * @returns 包含boundary和数据的对象
+   */
+  static createBinaryFormData(
+    imageBuffer: ArrayBuffer,
+    fileName: string,
+    fieldName: string = 'image'
+  ): { boundary: string, data: ArrayBuffer } {
+    const boundary = '----WebKitFormBoundary' + Math.random().toString(36).substring(2);
+
+    // 构建头部
+    const headerText = [
+      `--${boundary}`,
+      `Content-Disposition: form-data; name="${fieldName}"; filename="${fileName}"`,
+      'Content-Type: image/jpeg',
+      '',
+      ''
+    ].join('\r\n');
+
+    // 构建尾部
+    const footerText = `\r\n--${boundary}--\r\n`;
+
+    // 转换为ArrayBuffer
+    const headerEncoder = new TextEncoder();
+    const footerEncoder = new TextEncoder();
+
+    const headerBuffer = headerEncoder.encode(headerText).buffer;
+    const footerBuffer = footerEncoder.encode(footerText).buffer;
+
+    // 合并数据
+    const totalSize = headerBuffer.byteLength + imageBuffer.byteLength + footerBuffer.byteLength;
+    const combinedBuffer = new ArrayBuffer(totalSize);
+    const combinedView = new Uint8Array(combinedBuffer);
+
+    combinedView.set(new Uint8Array(headerBuffer), 0);
+    combinedView.set(new Uint8Array(imageBuffer), headerBuffer.byteLength);
+    combinedView.set(new Uint8Array(footerBuffer), headerBuffer.byteLength + imageBuffer.byteLength);
+
+    return {
+      boundary,
+      data: combinedBuffer
+    };
+  }
+
+  /**
+   * 验证文件类型
+   * @param filePath 文件路径
+   * @returns 是否为支持的图片类型
+   */
+  static async isValidImageType(filePath: string): Promise<boolean> {
+    try {
+      const file = fs.openSync(filePath, fs.OpenMode.READ_ONLY);
+      const imageSource = image.createImageSource(file.fd);
+      const imageInfo = await imageSource.getImageInfo();
+      fs.closeSync(file);
+
+      const supportedFormats = ['image/jpeg', 'image/jpg', 'image/png'];
+      return supportedFormats.includes(imageInfo.format.toLowerCase());
+
+    } catch (error) {
+      console.error(`验证图片类型失败: ${filePath}`, error);
+      return false;
+    }
+  }
+
+  /**
+   * 获取文件大小
+   * @param filePath 文件路径
+   * @returns 文件大小（字节）
+   */
+  static getFileSize(filePath: string): number {
+    try {
+      const stat = fs.statSync(filePath);
+      return stat.size;
+    } catch (error) {
+      console.error(`获取文件大小失败: ${filePath}`, error);
+      return 0;
+    }
+  }
+
+  /**
+   * 检查文件大小是否超过限制
+   * @param filePath 文件路径
+   * @param maxSize 最大大小（字节）
+   * @returns 是否超过限制
+   */
+  static isFileSizeExceeded(filePath: string, maxSize: number = APIConfig.UPLOAD.MAX_FILE_SIZE): boolean {
+    const fileSize = this.getFileSize(filePath);
+    return fileSize > maxSize;
+  }
+
+  /**
+   * 删除临时文件
+   * @param filePath 文件路径
+   */
+  static deleteTempFile(filePath: string): void {
+    try {
+      if (fs.accessSync(filePath)) {
+        fs.unlinkSync(filePath);
+        console.log(`临时文件已删除: ${filePath}`);
+      }
+    } catch (error) {
+      console.error(`删除临时文件失败: ${filePath}`, error);
+    }
+  }
+
+  /**
+   * 从URI中提取文件路径
+   * @param uri 文件URI
+   * @returns 文件路径
+   */
+  static extractFilePathFromUri(uri: string): string {
+    // 处理不同格式的URI
+    if (uri.startsWith('file://')) {
+      return uri.substring(7); // 移除 'file://'
+    } else if (uri.startsWith('internal://')) {
+      // 内部存储路径
+      return uri.replace('internal://', '/data/storage/el2/base/');
+    } else if (uri.startsWith('external://')) {
+      // 外部存储路径
+      return uri.replace('external://', '/storage/');
+    }
+
+    // 直接返回原始路径
+    return uri;
+  }
+
+  /**
+   * 生成唯一文件名
+   * @param originalName 原始文件名
+   * @returns 唯一文件名
+   */
+  static generateUniqueFileName(originalName: string): string {
+    const timestamp = Date.now();
+    const random = Math.random().toString(36).substring(2);
+    const extension = originalName.substring(originalName.lastIndexOf('.'));
+    return `${timestamp}_${random}${extension}`;
+  }
+
+  /**
+   * 保存图片到临时目录
+   * @param imageBuffer 图片数据
+   * @param fileName 文件名
+   * @returns 保存的文件路径
+   */
+  static async saveImageToTempDir(imageBuffer: ArrayBuffer, fileName: string): Promise<string> {
+    try {
+      const context = getContext(this) as common.UIAbilityContext;
+      const tempDir = context.tempDir;
+      const filePath = `${tempDir}/${fileName}`;
+
+      const file = fs.openSync(filePath, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE);
+      fs.writeSync(file.fd, imageBuffer);
+      fs.closeSync(file);
+
+      console.log(`图片已保存到临时目录: ${filePath}`);
+      return filePath;
+
+    } catch (error) {
+      console.error(`保存图片到临时目录失败:`, error);
+      throw new Error(`保存图片失败: ${error.message || error}`);
+    }
+  }
+
+  /**
+   * 获取图片基本信息
+   * @param filePath 文件路径
+   * @returns 图片信息
+   */
+  static async getImageInfo(filePath: string): Promise<{
+    width: number;
+    height: number;
+    format: string;
+    size: number;
+  }> {
+    try {
+      const file = fs.openSync(filePath, fs.OpenMode.READ_ONLY);
+      const imageSource = image.createImageSource(file.fd);
+      const imageInfo = await imageSource.getImageInfo();
+      const stat = fs.statSync(filePath);
+      fs.closeSync(file);
+
+      return {
+        width: imageInfo.size.width,
+        height: imageInfo.size.height,
+        format: imageInfo.format,
+        size: stat.size
+      };
+
+    } catch (error) {
+      console.error(`获取图片信息失败: ${filePath}`, error);
+      throw new Error(`获取图片信息失败: ${error.message || error}`);
+    }
+  }
+}
+
+/**
+ * 文件上传进度回调
+ */
+export interface UploadProgressCallback {
+  onProgress: (loaded: number, total: number) => void;
+  onComplete: () => void;
+  onError: (error: Error) => void;
+}

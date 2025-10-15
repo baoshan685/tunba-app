@@ -4,7 +4,8 @@
  */
 
 import { StyleConstants } from '../common/StyleConstants';
-import { IconConstants } from '../common/IconConstants';
+import { ModernIconConstants } from "../common/ModernIconConstants";
+import { CompatibleIcon } from "./CompatibleIcon";
 import { Icon } from './IconComponents';
 import { themeManager } from '../common/ThemeManager';
 
@@ -50,9 +51,7 @@ export struct IconButton {
             .height(this.getIconSize())
             .color(this.getIconColor());
         } else {
-          Icon({
-            icon: this.icon,
-            iconSize: this.getIconSize(),
+          CompatibleIcon({ name: this.icon, size: this.getIconSize(),
             color: this.getIconColor()
           });
         }
@@ -129,8 +128,8 @@ export struct IconButton {
   private getIconSize(): number {
     const sizeMap = {
       'small': IconConstants.ICON_SIZE_SMALL,
-      'medium': IconConstants.ICON_SIZE_MEDIUM,
-      'large': IconConstants.ICON_SIZE_LARGE,
+      'medium': IconConstants.ICON_SIZE_MD,
+      'large': IconConstants.ICON_SIZE_LG,
       'xlarge': IconConstants.ICON_SIZE_XLARGE
     };
     return sizeMap[this.size];
@@ -243,7 +242,7 @@ export struct AddButton {
 
   build() {
     IconButton({
-      icon: IconConstants.ICON_ADD,
+      icon: ModernIconConstants.ICON_ADD,
       variant: this.variant,
       size: this.size,
       onClick: this.onClick
@@ -260,7 +259,7 @@ export struct BackButton {
 
   build() {
     IconButton({
-      icon: IconConstants.ICON_BACK,
+      icon: ModernIconConstants.ICON_BACK,
       variant: this.variant,
       size: this.size,
       onClick: this.onClick
@@ -277,7 +276,7 @@ export struct SearchButton {
 
   build() {
     IconButton({
-      icon: IconConstants.ICON_SEARCH,
+      icon: ModernIconConstants.ICON_SEARCH,
       variant: this.variant,
       size: this.size,
       onClick: this.onClick
@@ -294,7 +293,7 @@ export struct MoreButton {
 
   build() {
     IconButton({
-      icon: IconConstants.ICON_MORE,
+      icon: ModernIconConstants.ICON_MORE,
       variant: this.variant,
       size: this.size,
       onClick: this.onClick

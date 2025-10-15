@@ -1,7 +1,7 @@
-
 import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
+
 import { router } from '@kit.ArkUI';
 import { createAuthStore, AuthStore, getGlobalAuthStore } from '../store/AuthStore';
 import { StorageService } from '../services/StorageService';

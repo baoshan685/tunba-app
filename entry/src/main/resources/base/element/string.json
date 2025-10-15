@@ -19,6 +19,18 @@
     {
       "name": "permission_network_reason",
       "value": "应用需要网络状态信息来提供更好的用户体验"
+    },
+    {
+      "name": "permission_read_media_reason",
+      "value": "应用需要读取图片和视频来进行AI物品识别功能"
+    },
+    {
+      "name": "permission_write_media_reason",
+      "value": "应用需要写入图片和视频来保存识别结果和用户数据"
+    },
+    {
+      "name": "permission_media_location_reason",
+      "value": "应用需要媒体位置信息来提供更好的文件管理功能"
     }
   ]
 }

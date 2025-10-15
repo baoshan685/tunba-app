@@ -2,7 +2,8 @@ import router from '@ohos.router';
 import { ItemCard } from '../components/ItemCard';
 import { TabBar } from '../components/TabBar';
 import { StyleConstants } from '../common/StyleConstants';
-import { IconConstants } from '../common/IconConstants';
+import { ModernIconConstants } from "../common/ModernIconConstants";
+import { CompatibleIcon } from "../components/CompatibleIcon";
 import { CategoryIcon, StatusIcon, Icon } from '../components/IconComponents';
 import { ItemStatus, Item } from '../models/ItemModel';
 import { navigationManager } from '../common/NavigationManager';
@@ -171,10 +172,9 @@ struct ItemList {
 
           // 圆形蓝色添加按钮
           Column() {
-            Image(IconConstants.ICON_ADD)
-              .width(20)
-              .height(20)
-              .fillColor('#ffffff');
+            Text('+')
+              .fontSize(20)
+              .fontColor('#ffffff')
           }
           .width(32)
           .height(32)
@@ -194,9 +194,8 @@ struct ItemList {
         // 搜索栏 - 根据Figma设计优化
         Row() {
           Row() {
-            Image(IconConstants.ICON_SEARCH)
-              .width(16)
-              .height(16)
+            Text('🔍')
+              .fontSize(16)
               .margin({ left: 12, right: 8 });
 
             TextInput({ placeholder: '搜索物品...' })
@@ -213,9 +212,8 @@ struct ItemList {
 
             if (this.searchKeyword) {
               Column() {
-                Image(IconConstants.ICON_CLEAR)
-                  .width(16)
-                  .height(16);
+                Text('✕')
+                .fontSize(16);
               }
               .width(24)
               .height(24)

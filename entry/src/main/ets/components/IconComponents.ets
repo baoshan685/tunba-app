@@ -4,7 +4,8 @@
  */
 
 import { StyleConstants } from '../common/StyleConstants';
-import { IconConstants } from '../common/IconConstants';
+import { ModernIconConstants } from '../common/ModernIconConstants';
+import { CompatibleIcon } from "./CompatibleIcon";
 
 // 图标属性接口
 export interface IconProps {
@@ -75,7 +76,13 @@ export struct Icon {
     if (typeof this.iconSize === 'number') {
       return this.iconSize;
     }
-    return IconConstants.getIconSize(this.iconSize);
+    const sizeMap: Record<string, number> = {
+      'small': 16,
+      'medium': 20,
+      'large': 24,
+      'xlarge': 28
+    };
+    return sizeMap[this.iconSize] || 20;
   }
 
 }
@@ -95,14 +102,9 @@ export struct StatusIcon {
   build() {
     Column() {
       // 状态图标
-      Icon({
-        icon: this.getStatusIcon(),
-        iconSize: this.iconSize,
-        color: this.getStatusColor(),
-        clickable: this.clickable,
-        isEnabled: this.isEnabled,
-        iconOpacity: this.iconOpacity,
-        onIconClick: this.onIconClick
+      CompatibleIcon({ name: this.getStatusIcon(), iconSize: this.getIconSizeNumber(),
+        iconColor: this.getStatusColor(),
+        clickable: this.clickable
       });
 
       // 状态文本
@@ -118,16 +120,8 @@ export struct StatusIcon {
   }
 
   // 获取状态图标
-  private getStatusIcon(): Resource {
-    const iconMap: Record<string, Resource> = {
-      'success': IconConstants.ICON_SUCCESS,
-      'warning': IconConstants.ICON_WARNING,
-      'error': IconConstants.ICON_ERROR,
-      'info': IconConstants.ICON_INFO,
-      'loading': IconConstants.STATUS_LOADING,
-      'empty': IconConstants.STATUS_EMPTY
-    };
-    return iconMap[this.status] || IconConstants.ICON_INFO;
+  private getStatusIcon(): string {
+    return ModernIconConstants.getStatusIcon(this.status);
   }
 
   // 获取状态颜色
@@ -159,6 +153,20 @@ export struct StatusIcon {
     };
 
     return statusTextMap[this.status] || '未知状态';
+  }
+
+  // 获取图标尺寸数值
+  private getIconSizeNumber(): number {
+    if (typeof this.iconSize === 'number') {
+      return this.iconSize;
+    }
+    const sizeMap: Record<string, number> = {
+      'small': ModernIconConstants.ICON_SIZE_SM,
+      'medium': ModernIconConstants.ICON_SIZE_MD,
+      'large': ModernIconConstants.ICON_SIZE_LG,
+      'xlarge': ModernIconConstants.ICON_SIZE_XL
+    };
+    return sizeMap[this.iconSize] || ModernIconConstants.ICON_SIZE_MD;
   }
 
   // 获取文本尺寸
@@ -224,13 +232,8 @@ export struct CategoryIcon {
   @Builder CategoryIconCore() {
     if (this.withBackground) {
       Row() {
-        Icon({
-          icon: IconConstants.getCategoryIcon(this.category),
-          iconSize: this.iconSize,
-          clickable: this.clickable,
-          isEnabled: this.isEnabled,
-          iconOpacity: this.iconOpacity,
-          onIconClick: this.onIconClick
+        CompatibleIcon({ name: ModernIconConstants.getCategoryIcon(this.category), iconSize: this.getIconSizeNumber(),
+          clickable: this.clickable
         });
       }
       .width(this.getContainerSize())
@@ -240,13 +243,8 @@ export struct CategoryIcon {
       .backgroundColor(StyleConstants.getCategoryColor(this.category) + '20')
       .borderRadius(this.getContainerSize() / 2);
     } else {
-      Icon({
-        icon: IconConstants.getCategoryIcon(this.category),
-        iconSize: this.iconSize,
-        clickable: this.clickable,
-        isEnabled: this.isEnabled,
-        iconOpacity: this.iconOpacity,
-        onIconClick: this.onIconClick
+      CompatibleIcon({ name: ModernIconConstants.getCategoryIcon(this.category), iconSize: this.getIconSizeNumber(),
+        clickable: this.clickable
       });
     }
   }
@@ -276,6 +274,20 @@ export struct CategoryIcon {
     }
 
     return sizeMap[this.iconSize] || 12;
+  }
+
+  // 获取图标尺寸数值
+  private getIconSizeNumber(): number {
+    if (typeof this.iconSize === 'number') {
+      return this.iconSize;
+    }
+    const sizeMap: Record<string, number> = {
+      'small': ModernIconConstants.ICON_SIZE_SM,
+      'medium': ModernIconConstants.ICON_SIZE_MD,
+      'large': ModernIconConstants.ICON_SIZE_LG,
+      'xlarge': ModernIconConstants.ICON_SIZE_XL
+    };
+    return sizeMap[this.iconSize] || ModernIconConstants.ICON_SIZE_MD;
   }
 
   // 获取容器尺寸

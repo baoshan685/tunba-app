@@ -7,7 +7,8 @@ import { Item, ItemStatus, ConsumptionRate } from '../models/ItemModel';
 import { STATUS_OPTIONS, StatusOption } from '../utils/Constants';
 import { formatRelativeTime, formatQuantity } from '../utils/DateUtils';
 import { StyleConstants } from '../common/StyleConstants';
-import { IconConstants } from '../common/IconConstants';
+import { ModernIconConstants } from "../common/ModernIconConstants";
+import { CompatibleIcon } from "./CompatibleIcon";
 import { StatusIcon, CategoryIcon, Icon } from './IconComponents';
 import { UICard } from './UIComponents';
 import { themeManager } from '../common/ThemeManager';
@@ -93,9 +94,7 @@ export struct ItemCardImproved {
 
               // 位置和数量
               Row() {
-                Icon({
-                  icon: IconConstants.ICON_LOCATION,
-                  iconSize: 'small',
+                CompatibleIcon({ name: IconConstants.ICON_LOCATION, size: 16,
                   color: StyleConstants.TEXT_PLACEHOLDER
                 })
                 .margin({ right: StyleConstants.SPACING_XS });
@@ -149,9 +148,7 @@ export struct ItemCardImproved {
               });
 
             Row() {
-              Icon({
-                icon: IconConstants.ICON_TAG,
-                iconSize: 'small',
+              CompatibleIcon({ name: IconConstants.ICON_TAG, size: 16,
                 color: StyleConstants.TEXT_SECONDARY
               })
               .margin({ right: StyleConstants.SPACING_XS });
@@ -274,9 +271,7 @@ export struct ItemCardImproved {
   // 信息项组件
   @Builder InfoItem(icon: string, label: string, value: string, color: string) {
     Row() {
-      Icon({
-        icon: icon,
-        iconSize: 'small',
+      CompatibleIcon({ name: icon, size: 16,
         color: color
       })
       .margin({ right: StyleConstants.SPACING_XS });

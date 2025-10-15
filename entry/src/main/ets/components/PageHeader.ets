@@ -50,7 +50,7 @@ export struct PageHeader {
           // 返回按钮
           if (this.showBack) {
             BackButton({
-              size: 'medium',
+              size: 20,
               onClick: () => {
                 if (this.onBack) {
                   this.onBack();
@@ -89,7 +89,7 @@ export struct PageHeader {
           // 搜索按钮
           if (this.showSearch) {
             SearchButton({
-              size: 'medium',
+              size: 20,
               onClick: () => {
                 if (this.onSearch) {
                   this.onSearch();
@@ -104,7 +104,7 @@ export struct PageHeader {
             IconButton({
               icon: action.icon,
               variant: 'ghost',
-              size: 'medium',
+              size: 20,
               badge: action.badge,
               tooltip: action.tooltip,
               onClick: action.onClick

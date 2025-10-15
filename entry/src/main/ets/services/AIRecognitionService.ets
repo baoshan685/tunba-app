@@ -8,12 +8,25 @@ import {
   AIOrderItem
 } from '../models/ApiModels';
 import { APIConfig } from './APIConfig';
+import { FileUtils, UploadProgressCallback } from '../utils/FileUtils';
+import { HttpUtils } from '../utils/HttpUtils';
 
-// 内部接口定义
-interface APIResponse<T> {
-  success: boolean;
-  data: T;
-  message?: string;
+// 批量识别响应接口
+interface BatchRecognitionResponse {
+  items: AIItem[];
+}
+
+// 内部响应类
+export class APIResponse<T> {
+  public readonly success: boolean;
+  public readonly data: T;
+  public readonly message?: string;
+
+  constructor(success: boolean, data: T, message?: string) {
+    this.success = success;
+    this.data = data;
+    this.message = message;
+  }
 }
 
 /**
@@ -60,69 +73,272 @@ export class AIRecognitionService {
    * 识别单个物品
    * @param imageUri 图片URI
    * @param token 认证token
+   * @param progressCallback 进度回调
    */
-  async recognizeItem(imageUri: string, token: string): Promise<RecognitionResponse> {
+  async recognizeItem(
+    imageUri: string,
+    token: string,
+    progressCallback?: UploadProgressCallback
+  ): Promise<RecognitionResponse> {
     try {
-      const formData = await this.createImageFormData(imageUri, 'item.jpg');
+      console.log(`开始识别物品: ${imageUri}`);
 
-      const response = await this.http.request(
+      // 验证文件
+      const filePath = FileUtils.extractFilePathFromUri(imageUri);
+      console.log(`提取的文件路径: ${filePath}`);
+
+      // 验证图片类型
+      const isValidType = await FileUtils.isValidImageType(filePath);
+      if (!isValidType) {
+        console.error(`图片类型验证失败: ${filePath}`);
+        throw new Error('图片格式不支持，请选择JPG、JPEG、PNG或WEBP格式的图片');
+      }
+      console.log('图片类型验证通过');
+
+      // 验证文件大小
+      if (FileUtils.isFileSizeExceeded(filePath)) {
+        const maxSizeMB = Math.round(APIConfig.UPLOAD.MAX_FILE_SIZE / 1024 / 1024);
+        console.error(`图片文件过大: ${filePath}`);
+        throw new Error(`图片文件过大，请选择小于${maxSizeMB}MB的图片`);
+      }
+      console.log('图片大小验证通过');
+
+      // 使用HttpUtils上传文件
+      const response = await HttpUtils.uploadFile(
         `${APIConfig.getAPIBaseURL()}${APIConfig.ENDPOINTS.AI_RECOGNIZE_ITEM}`,
-        {
-          method: http.RequestMethod.POST,
-          header: APIConfig.getUploadHeaders(token),
-          extraData: formData,
-          connectTimeout: APIConfig.TIMEOUT.CONNECT,
-          readTimeout: APIConfig.TIMEOUT.UPLOAD,
-        }
+        filePath,
+        'image',
+        APIConfig.getUploadHeaders(token),
+        progressCallback
       );
 
-      return this.handleResponse<RecognitionResponse>(response);
+      const result = this.handleResponse<RecognitionResponse>(response);
+      console.log(`物品识别成功: ${JSON.stringify(result).substring(0, 100)}...`);
+
+      return result;
+
     } catch (error) {
+      console.error('物品识别失败:', error);
       throw this.handleError(error);
     }
   }
 
   /**
-   * 识别订单/购物小票
+   * 识别订单/购物小票（单商品）
    * @param imageUri 图片URI
    * @param token 认证token
+   * @param progressCallback 进度回调
    */
-  async recognizeOrder(imageUri: string, token: string): Promise<OrderRecognitionResponse> {
+  async recognizeOrder(
+    imageUri: string,
+    token: string,
+    progressCallback?: UploadProgressCallback
+  ): Promise<OrderRecognitionResponse> {
     try {
-      const formData = await this.createImageFormData(imageUri, 'order.jpg');
+      console.log(`开始识别订单: ${imageUri}`);
 
-      const response = await this.http.request(
+      // 验证文件
+      const filePath = FileUtils.extractFilePathFromUri(imageUri);
+      console.log(`提取的文件路径: ${filePath}`);
+
+      // 验证图片类型
+      const isValidType = await FileUtils.isValidImageType(filePath);
+      if (!isValidType) {
+        console.error(`订单图片类型验证失败: ${filePath}`);
+        throw new Error('订单图片格式不支持，请选择JPG、JPEG、PNG或WEBP格式的图片');
+      }
+      console.log('订单图片类型验证通过');
+
+      // 验证文件大小
+      if (FileUtils.isFileSizeExceeded(filePath)) {
+        const maxSizeMB = Math.round(APIConfig.UPLOAD.MAX_FILE_SIZE / 1024 / 1024);
+        console.error(`订单图片文件过大: ${filePath}`);
+        throw new Error(`订单图片文件过大，请选择小于${maxSizeMB}MB的图片`);
+      }
+      console.log('订单图片大小验证通过');
+
+      // 使用HttpUtils上传文件
+      const response = await HttpUtils.uploadFile(
         `${APIConfig.getAPIBaseURL()}${APIConfig.ENDPOINTS.AI_RECOGNIZE_ORDER}`,
-        {
-          method: http.RequestMethod.POST,
-          header: APIConfig.getUploadHeaders(token),
-          extraData: formData,
-          connectTimeout: APIConfig.TIMEOUT.CONNECT,
-          readTimeout: APIConfig.TIMEOUT.UPLOAD,
-        }
+        filePath,
+        'image',
+        APIConfig.getUploadHeaders(token),
+        progressCallback
       );
 
-      return this.handleResponse<OrderRecognitionResponse>(response);
+      const result = this.handleResponse<OrderRecognitionResponse>(response);
+      console.log(`订单识别成功: ${JSON.stringify(result).substring(0, 100)}...`);
+
+      return result;
+
     } catch (error) {
+      console.error('订单识别失败:', error);
       throw this.handleError(error);
     }
+  }
+
+  /**
+   * 识别多商品订单/购物小票
+   * @param imageUri 图片URI
+   * @param token 认证token
+   * @param progressCallback 进度回调
+   */
+  async recognizeMultiOrder(
+    imageUri: string,
+    token: string,
+    progressCallback?: UploadProgressCallback
+  ): Promise<OrderRecognitionResponse> {
+    try {
+      console.log(`开始识别多商品订单: ${imageUri}`);
+
+      // 验证文件
+      const filePath = FileUtils.extractFilePathFromUri(imageUri);
+      console.log(`提取的文件路径: ${filePath}`);
+
+      // 验证图片类型
+      const isValidType = await FileUtils.isValidImageType(filePath);
+      if (!isValidType) {
+        console.error(`多商品订单图片类型验证失败: ${filePath}`);
+        throw new Error('订单图片格式不支持，请选择JPG、JPEG、PNG或WEBP格式的图片');
+      }
+      console.log('多商品订单图片类型验证通过');
+
+      // 验证文件大小
+      if (FileUtils.isFileSizeExceeded(filePath)) {
+        const maxSizeMB = Math.round(APIConfig.UPLOAD.MAX_FILE_SIZE / 1024 / 1024);
+        console.error(`多商品订单图片文件过大: ${filePath}`);
+        throw new Error(`订单图片文件过大，请选择小于${maxSizeMB}MB的图片`);
+      }
+      console.log('多商品订单图片大小验证通过');
+
+      // 使用HttpUtils上传文件到多商品识别端点
+      const response = await HttpUtils.uploadFile(
+        `${APIConfig.getAPIBaseURL()}${APIConfig.ENDPOINTS.AI_RECOGNIZE_MULTI_ORDER}`,
+        filePath,
+        'image',
+        APIConfig.getUploadHeaders(token),
+        progressCallback
+      );
+
+      const result = this.handleResponse<OrderRecognitionResponse>(response);
+      console.log(`多商品订单识别成功: ${JSON.stringify(result).substring(0, 100)}...`);
+
+      return result;
+
+    } catch (error) {
+      console.error('多商品订单识别失败:', error);
+      throw this.handleError(error);
+    }
+  }
+
+  /**
+   * 处理API响应
+   */
+  private handleResponse<T>(response: http.HttpResponse): T {
+    try {
+      const responseCode = response.responseCode;
+      if (responseCode >= 200 && responseCode < 300) {
+        const result = response.result as string;
+        return JSON.parse(result) as T;
+      } else {
+        throw new Error(`HTTP ${responseCode}: ${response.result}`);
+      }
+    } catch (error) {
+      console.error('响应处理失败:', error);
+      throw new Error(`响应处理失败: ${error.message}`);
+    }
+  }
+
+  /**
+   * 处理错误
+   */
+  private handleError(error: Error | Object | string): Error {
+    console.error('AI识别服务错误:', error);
+
+    if (error instanceof Error) {
+      return error;
+    }
+
+    if (typeof error === 'string') {
+      return new Error(error);
+    }
+
+    if (error && typeof error === 'object' && (error as Error).message) {
+      return new Error((error as Error).message);
+    }
+
+    return new Error('AI识别服务发生未知错误');
   }
 
   /**
    * 批量识别多个物品
    * @param imageUris 图片URI数组
    * @param token 认证token
+   * @param progressCallback 进度回调
    */
-  async recognizeMultipleItems(imageUris: string[], token: string): Promise<AIItem[]> {
+  async recognizeMultipleItems(
+    imageUris: string[],
+    token: string,
+    progressCallback?: UploadProgressCallback
+  ): Promise<AIItem[]> {
+    console.log(`开始批量识别: ${imageUris.length} 张图片`);
     const results: AIItem[] = [];
+    const validFilePaths: string[] = [];
 
+    // 验证所有文件
     for (const imageUri of imageUris) {
       try {
-        const response = await this.recognizeItem(imageUri, token);
-        results.push(...response.data.items);
+        const filePath = FileUtils.extractFilePathFromUri(imageUri);
+
+        if (await FileUtils.isValidImageType(filePath) && !FileUtils.isFileSizeExceeded(filePath)) {
+          validFilePaths.push(filePath);
+        } else {
+          console.warn(`跳过无效文件: ${imageUri}`);
+        }
       } catch (error) {
-        console.error(`识别失败: ${imageUri}`, error);
-        // 继续处理其他图片
+        console.error(`验证文件失败: ${imageUri}`, error);
+      }
+    }
+
+    if (validFilePaths.length === 0) {
+      throw new Error('没有有效的图片文件可以识别');
+    }
+
+    try {
+      // 使用批量上传
+      const response = await HttpUtils.uploadMultipleFiles(
+        `${APIConfig.getAPIBaseURL()}${APIConfig.ENDPOINTS.AI_RECOGNIZE_ITEM}`,
+        validFilePaths,
+        'images',
+        APIConfig.getUploadHeaders(token),
+        progressCallback
+      );
+
+      const result = this.handleResponse<BatchRecognitionResponse>(response);
+      results.push(...result.items);
+
+      console.log(`批量识别完成: 识别出 ${results.length} 个物品`);
+
+    } catch (error) {
+      console.error('批量上传失败，尝试逐个识别:', error);
+
+      // 如果批量上传失败，回退到逐个识别
+      for (const filePath of validFilePaths) {
+        try {
+          const response = await HttpUtils.uploadFile(
+            `${APIConfig.getAPIBaseURL()}${APIConfig.ENDPOINTS.AI_RECOGNIZE_ITEM}`,
+            filePath,
+            'image',
+            APIConfig.getUploadHeaders(token)
+          );
+
+          const result = this.handleResponse<BatchRecognitionResponse>(response);
+          results.push(...result.items);
+
+        } catch (error) {
+          console.error(`识别失败: ${filePath}`, error);
+          // 继续处理其他图片
+        }
       }
     }
 
@@ -130,100 +346,31 @@ export class AIRecognitionService {
   }
 
   /**
-   * 创建图片FormData
+   * 获取图片信息
    * @param imageUri 图片URI
-   * @param fileName 文件名
    */
-  private async createImageFormData(imageUri: string, fileName: string): Promise<ArrayBuffer> {
+  async getImageInfo(imageUri: string): Promise<ImageInfo> {
     try {
-      // 这里需要实现图片文件读取逻辑
-      // 在实际项目中，需要根据具体的文件系统API来实现
-      return await this.readFileAsArrayBuffer(imageUri);
+      const filePath = FileUtils.extractFilePathFromUri(imageUri);
+      const info = await FileUtils.getImageInfo(filePath);
+      return new ImageInfo(info.width, info.height, info.size);
     } catch (error) {
-      throw new Error(`读取图片失败: ${error.message}`);
+      console.error('获取图片信息失败:', error);
+      throw new Error(`获取图片信息失败: ${error.message}`);
     }
   }
+}
 
-  /**
-   * 读取文件为ArrayBuffer
-   * @param filePath 文件路径
-   */
-  private async readFileAsArrayBuffer(filePath: string): Promise<ArrayBuffer> {
-    // 这里需要根据鸿蒙系统的文件系统API来实现
-    // 临时返回空buffer，实际项目中需要实现文件读取
-    return new ArrayBuffer(0);
-  }
+// 图片信息类
+export class ImageInfo {
+  public readonly width: number;
+  public readonly height: number;
+  public readonly size: number;
 
-  /**
-   * 处理HTTP响应
-   * @param response HTTP响应
-   */
-  private handleResponse<T>(response: http.HttpResponse): T {
-    if (response.responseCode === 200) {
-      const result = JSON.parse(response.result.toString()) as APIResponse<T>;
-
-      if (result.success) {
-        return result.data;
-      } else {
-        throw new Error(result.message || 'API请求失败');
-      }
-    } else {
-      throw new Error(`HTTP ${response.responseCode}`);
-    }
-  }
-
-  /**
-   * 处理错误
-   * @param error 错误对象
-   */
-  private handleError(error: Error): Error {
-    if (error.message) {
-      return new Error(`网络错误: ${error.message}`);
-    } else {
-      return error;
-    }
-  }
-
-  /**
-   * 重试机制
-   * @param fn 要执行的函数
-   * @param maxAttempts 最大尝试次数
-   */
-  private async retry<T>(
-    fn: () => Promise<T>,
-    maxAttempts: number = APIConfig.RETRY.MAX_ATTEMPTS
-  ): Promise<T> {
-    let lastError: Error;
-
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      try {
-        return await fn();
-      } catch (error) {
-        lastError = error;
-
-        if (attempt < maxAttempts) {
-          const delay = APIConfig.RETRY.DELAY_BASE * Math.pow(2, attempt - 1);
-          await this.sleep(delay);
-        }
-      }
-    }
-
-    throw lastError!;
-  }
-
-  /**
-   * 延迟函数
-   * @param ms 延迟时间（毫秒）
-   */
-  private sleep(ms: number): Promise<void> {
-    return new Promise<void>(resolve => setTimeout(resolve, ms));
-  }
-
-  /**
-   * 销毁HTTP实例
-   */
-  destroy(): void {
-    this.http.destroy();
+  constructor(width: number, height: number, size: number) {
+    this.width = width;
+    this.height = height;
+    this.size = size;
   }
 }
 

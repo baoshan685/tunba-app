@@ -1,6 +1,7 @@
 import { StyleConstants } from '../common/StyleConstants';
 import { Icon } from './IconComponents';
-import { IconConstants } from '../common/IconConstants';
+import { ModernIconConstants } from "../common/ModernIconConstants";
+import { CompatibleIcon } from "./CompatibleIcon";
 
 @Component
 export struct StatsCard {
@@ -36,11 +37,16 @@ export struct StatsCard {
 
         // 图标（带色块背景以增强识别度）
         Row() {
-          Icon({
-            icon: this.icon,
-            iconSize: 'large',
-            color: this.color
-          });
+          // 优先使用表情符号图标（如果传入的是字符串）
+          if (typeof this.icon === 'string' && this.icon.length <= 2) {
+            Text(this.icon)
+              .fontSize(24)
+              .fontColor(this.color);
+          } else {
+            Text('📊')
+              .fontSize(24)
+              .fontColor(this.color);
+          }
         }
         .width(40)
         .height(40)

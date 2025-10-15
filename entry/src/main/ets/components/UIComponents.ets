@@ -4,7 +4,8 @@
  */
 
 import { StyleConstants } from '../common/StyleConstants';
-import { IconConstants } from '../common/IconConstants';
+import { ModernIconConstants as IconConstants } from "../common/ModernIconConstants";
+import { CompatibleIcon } from "./CompatibleIcon";
 import { Icon, StatusIcon } from './IconComponents';
 
 // 按钮变体类型
@@ -77,12 +78,10 @@ export struct UIButton {
         } else {
           // 图标和文字
           if (this.icon && this.iconPosition === 'left') {
-            Icon({
-              icon: this.icon,
-              iconSize: this.getIconSize(),
-              color: this.getTextColor()
-            })
-            .margin({ right: StyleConstants.SPACING_SM });
+            Text(this.getIconEmoji(this.icon))
+              .fontSize(this.getIconSize())
+              .fontColor(this.getTextColor())
+              .margin({ right: StyleConstants.SPACING_SM });
           }
 
           Text(this.text)
@@ -91,12 +90,10 @@ export struct UIButton {
             .fontWeight(FontWeight.Medium);
 
           if (this.icon && this.iconPosition === 'right') {
-            Icon({
-              icon: this.icon,
-              iconSize: this.getIconSize(),
-              color: this.getTextColor()
-            })
-            .margin({ left: StyleConstants.SPACING_SM });
+            Text(this.getIconEmoji(this.icon))
+              .fontSize(this.getIconSize())
+              .fontColor(this.getTextColor())
+              .margin({ left: StyleConstants.SPACING_SM });
           }
         }
       }
@@ -149,9 +146,9 @@ export struct UIButton {
 
   private getIconSize(): number {
     switch (this.btnSize) {
-      case 'small': return IconConstants.ICON_SIZE_SMALL;
-      case 'large': return IconConstants.ICON_SIZE_LARGE;
-      default: return IconConstants.ICON_SIZE_MEDIUM;
+      case 'small': return IconConstants.ICON_SIZE_SM;
+      case 'large': return IconConstants.ICON_SIZE_LG;
+      default: return IconConstants.ICON_SIZE_MD;
     }
   }
 
@@ -201,6 +198,15 @@ export struct UIButton {
       };
     }
     return {};
+  }
+
+  private getIconEmoji(icon: string | Resource): string {
+    // 简单的图标映射，可以扩展
+    if (typeof icon === 'string') {
+      return icon;
+    }
+    // 默认返回通用图标
+    return '🔷';
   }
 }
 
@@ -349,12 +355,10 @@ export struct UIInput {
       // 输入框容器
       Row() {
         if (this.icon) {
-          Icon({
-            icon: this.icon,
-            iconSize: 'medium',
-            color: StyleConstants.TEXT_SECONDARY
-          })
-          .margin({ right: StyleConstants.SPACING_SM });
+          Text(this.getIconEmoji(this.icon))
+            .fontSize(20)
+            .fontColor(StyleConstants.TEXT_SECONDARY)
+            .margin({ right: StyleConstants.SPACING_SM });
         }
 
         TextInput({
@@ -421,6 +425,15 @@ export struct UIInput {
       default: return InputType.Normal;
     }
   }
+
+  private getIconEmoji(icon: string | Resource): string {
+    // 简单的图标映射，可以扩展
+    if (typeof icon === 'string') {
+      return icon;
+    }
+    // 默认返回通用图标
+    return '🔍';
+  }
 }
 
 // 标准化分割线组件
@@ -450,12 +463,10 @@ export struct UIEmptyState {
 
   build() {
     Column() {
-      Icon({
-        icon: this.icon,
-        iconSize: 'xlarge',
-        color: StyleConstants.TEXT_PLACEHOLDER
-      })
-      .margin({ bottom: StyleConstants.SPACING_LG });
+      Text(this.getIconEmoji(this.icon))
+        .fontSize(28)
+        .fontColor(StyleConstants.TEXT_PLACEHOLDER)
+        .margin({ bottom: StyleConstants.SPACING_LG });
 
       Text(this.title)
         .fontSize(StyleConstants.FONT_SIZE_SUBTITLE)
@@ -483,5 +494,14 @@ export struct UIEmptyState {
     .padding(StyleConstants.SPACING_XXL)
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Center);
+  }
+
+  private getIconEmoji(icon: string | Resource): string {
+    // 简单的图标映射，可以扩展
+    if (typeof icon === 'string') {
+      return icon;
+    }
+    // 默认返回通用图标
+    return '📦';
   }
 }

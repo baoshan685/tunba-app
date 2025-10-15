@@ -2,7 +2,8 @@ import { Item, ItemStatus, ConsumptionRate } from '../models/ItemModel';
 import { STATUS_OPTIONS, StatusOption } from '../utils/Constants';
 import { formatRelativeTime, formatQuantity } from '../utils/DateUtils';
 import { StyleConstants } from '../common/StyleConstants';
-import { IconConstants } from '../common/IconConstants';
+import { ModernIconConstants } from "../common/ModernIconConstants";
+import { CompatibleIcon } from "./CompatibleIcon";
 import { StatusIcon, CategoryIcon, Icon } from './IconComponents';
 import { UICard } from './UIComponents';
 import { themeManager } from '../common/ThemeManager';
@@ -69,11 +70,9 @@ export struct ItemCard {
       // 价格
       if (this.item.price) {
         Row() {
-          Icon({
-            icon: IconConstants.ICON_TAG,
-            iconSize: 'small',
-            color: StyleConstants.TEXT_SECONDARY
-          })
+          Text('🏷️')
+            .fontSize(16)
+            .fontColor(StyleConstants.TEXT_SECONDARY)
           .margin({ right: StyleConstants.SPACING_XS });
 
           Text('价格:')
@@ -95,11 +94,9 @@ export struct ItemCard {
       // 消耗速度
       if (this.item.consumptionRate) {
         Row() {
-          Icon({
-            icon: IconConstants.ICON_TIME,
-            iconSize: 'small',
-            color: StyleConstants.TEXT_SECONDARY
-          })
+          Text('⚡')
+            .fontSize(16)
+            .fontColor(StyleConstants.TEXT_SECONDARY)
           .margin({ right: StyleConstants.SPACING_XS });
 
           Text('消耗速度:')
@@ -121,11 +118,9 @@ export struct ItemCard {
       // 到期日期
       if (this.item.expiryDate) {
         Row() {
-          Icon({
-            icon: IconConstants.ICON_CALENDAR,
-            iconSize: 'small',
-            color: StyleConstants.TEXT_SECONDARY
-          })
+          Text('⏰')
+            .fontSize(16)
+            .fontColor(StyleConstants.TEXT_SECONDARY)
           .margin({ right: StyleConstants.SPACING_XS });
 
           Text('到期时间:')
@@ -147,11 +142,9 @@ export struct ItemCard {
       // 备注
       if (this.item.notes) {
         Row() {
-          Icon({
-            icon: IconConstants.ICON_TAG,
-            iconSize: 'small',
-            color: StyleConstants.TEXT_SECONDARY
-          })
+          Text('🏷️')
+            .fontSize(16)
+            .fontColor(StyleConstants.TEXT_SECONDARY)
           .margin({ right: StyleConstants.SPACING_XS });
 
           Text(this.item.notes)
@@ -182,11 +175,9 @@ export struct ItemCard {
 
   @Builder StatusTag(status: ItemStatus | string) {
     Row() {
-        Icon({
-          icon: this.getStatusIcon(status),
-          iconSize: 'small',
-          color: StyleConstants.TEXT_WHITE
-        });
+        Text(this.getStatusIcon(status))
+          .fontSize(16)
+          .fontColor(StyleConstants.TEXT_WHITE);
 
       Text(this.statusOption?.label || status)
         .fontSize(StyleConstants.FONT_SIZE_SMALL)
@@ -199,15 +190,15 @@ export struct ItemCard {
   }
 
   // 获取状态图标
-  private getStatusIcon(status: ItemStatus | string): Resource {
-    const statusIconMap: Record<string, Resource> = {
-      'normal': IconConstants.ICON_SUCCESS,
-      'expiring_soon': IconConstants.ICON_WARNING,
-      'expired': IconConstants.ICON_ERROR,
-      'used_up': IconConstants.ICON_INFO,
-      'expiring': IconConstants.ICON_WARNING
+  private getStatusIcon(status: ItemStatus | string): string {
+    const statusIconMap: Record<string, string> = {
+      'normal': '✅',
+      'expiring_soon': '⚠️',
+      'expired': '❌',
+      'used_up': '📦',
+      'expiring': '⏰'
     };
-    return statusIconMap[status as string] || IconConstants.ICON_INFO;
+    return statusIconMap[status as string] || '✅';
   }
 
   // 格式化价格显示

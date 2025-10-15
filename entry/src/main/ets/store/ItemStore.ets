@@ -24,11 +24,11 @@ const calculateItemStatus = (item: Record<string, Object>): ItemStatus => {
       case 'expired':
         return ItemStatus.EXPIRED;
       case 'expiring':
-        return ItemStatus.EXPIRING_SOON;
+        return ItemStatus.EXPIRING;
       case 'normal':
         return ItemStatus.NORMAL;
-      case 'used_up':
-        return ItemStatus.USED_UP;
+      case 'used':
+        return ItemStatus.USED;
       default:
         break;
     }
@@ -37,14 +37,14 @@ const calculateItemStatus = (item: Record<string, Object>): ItemStatus => {
   // 如果API状态无效，使用计算逻辑
   const quantityValue = item.quantity;
   const quantity = typeof quantityValue === 'string' ? parseFloat(quantityValue) : typeof quantityValue === 'number' ? quantityValue : 1;
-  if (quantity <= 0) return ItemStatus.USED_UP;
+  if (quantity <= 0) return ItemStatus.USED;
 
   if (item.expiryDate) {
     const expiryDate = String(item.expiryDate);
     const daysUntilExpiry = getDaysRemaining(expiryDate);
 
     if (daysUntilExpiry < 0) return ItemStatus.EXPIRED;
-    if (daysUntilExpiry <= ReminderDefaults.EXPIRY_WARNING_DAYS) return ItemStatus.EXPIRING_SOON;
+    if (daysUntilExpiry <= ReminderDefaults.EXPIRY_WARNING_DAYS) return ItemStatus.EXPIRING;
   }
 
   return ItemStatus.NORMAL;

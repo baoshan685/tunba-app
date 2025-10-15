@@ -5,13 +5,15 @@
 
 import router from '@ohos.router';
 import { eventBus } from './EventBus';
-import { IconConstants } from './IconConstants';
+import { ModernIconConstants } from './ModernIconConstants';
 
 export interface TabInfo {
-  icon: Resource;
-  activeIcon: Resource;
+  icon: string;
+  activeIcon: string;
   label: string;
   route: string;
+  emojiIcon?: string;  // 表情符号图标（可选）
+  emojiActiveIcon?: string;  // 激活状态表情符号（可选）
 }
 
 export interface TabChangeData {
@@ -30,34 +32,44 @@ export class NavigationManager {
   private currentPageContext: string = ''; // 当前页面上下文
   private tabItems: TabInfo[] = [
     {
-      icon: IconConstants.TAB_HOME,
-      activeIcon: IconConstants.TAB_HOME_ACTIVE,
+      icon: ModernIconConstants.TAB_HOME,
+      activeIcon: ModernIconConstants.TAB_HOME_ACTIVE,
       label: '首页',
-      route: 'pages/Index'
+      route: 'pages/Index',
+      emojiIcon: '🏠',
+      emojiActiveIcon: '🏠'
     },
     {
-      icon: IconConstants.TAB_LIST,
-      activeIcon: IconConstants.TAB_LIST_ACTIVE,
+      icon: ModernIconConstants.TAB_LIST,
+      activeIcon: ModernIconConstants.TAB_LIST_ACTIVE,
       label: '物品',
-      route: 'pages/ItemList'
+      route: 'pages/ItemList',
+      emojiIcon: '📋',
+      emojiActiveIcon: '📋'
     },
     {
-      icon: IconConstants.TAB_ADD,
-      activeIcon: IconConstants.TAB_ADD_ACTIVE,
+      icon: ModernIconConstants.TAB_ADD,
+      activeIcon: ModernIconConstants.TAB_ADD_ACTIVE,
       label: '添加',
-      route: 'pages/AddItem'
+      route: 'pages/AddItem',
+      emojiIcon: '➕',
+      emojiActiveIcon: '✨'
     },
     {
-      icon: IconConstants.TAB_CHART,
-      activeIcon: IconConstants.TAB_CHART_ACTIVE,
+      icon: ModernIconConstants.TAB_CHART,
+      activeIcon: ModernIconConstants.TAB_CHART_ACTIVE,
       label: '统计',
-      route: 'pages/Statistics'
+      route: 'pages/Statistics',
+      emojiIcon: '📊',
+      emojiActiveIcon: '📈'
     },
     {
-      icon: IconConstants.TAB_PROFILE,
-      activeIcon: IconConstants.TAB_PROFILE_ACTIVE,
+      icon: ModernIconConstants.TAB_PROFILE,
+      activeIcon: ModernIconConstants.TAB_PROFILE_ACTIVE,
       label: '我的',
-      route: 'pages/Profile'
+      route: 'pages/Profile',
+      emojiIcon: '👤',
+      emojiActiveIcon: '👤'
     }
   ];
 

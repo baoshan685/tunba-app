@@ -1,0 +1,347 @@
+import http from '@ohos.net.http';
+import { BusinessError } from '@ohos.base';
+import { FileUtils, UploadProgressCallback } from './FileUtils';
+
+/**
+ * HTTP请求工具类
+ * 提供增强的HTTP功能，包括文件上传、进度回调等
+ */
+export class HttpUtils {
+
+  /**
+   * 创建支持进度回调的HTTP请求
+   * @param options 请求选项
+   * @param progressCallback 进度回调
+   * @returns Promise
+   */
+  static async createRequestWithProgress(
+    options: RequestOptions,
+    progressCallback?: UploadProgressCallback
+  ): Promise<http.HttpResponse> {
+    return new Promise((resolve, reject) => {
+      try {
+        const httpRequest = http.createHttp();
+
+        // 设置请求选项
+        const requestOptions: http.HttpRequestOptions = {
+          method: options.method || http.RequestMethod.GET,
+          header: options.header || {},
+          extraData: options.extraData,
+          connectTimeout: options.connectTimeout || 30000,
+          readTimeout: options.readTimeout || 60000,
+          // 启用进度监控
+          expectDataType: http.HttpDataType.ARRAY_BUFFER,
+          usingProtocol: http.HttpProtocol.HTTP1_1,
+          usingProxy: false,
+          caPath: '',
+          clientCert: {
+            certPath: '',
+            certType: http.CertType.PEM,
+            keyPath: '',
+            keyType: http.CertType.PEM,
+            keyPassword: ''
+          }
+        };
+
+        // 监听请求头接收事件
+        httpRequest.on('headersReceive', (header) => {
+          console.log('HTTP请求头接收:', JSON.stringify(header));
+        });
+
+        // 监听数据接收进度
+        if (progressCallback) {
+          let totalBytes = 0;
+          let loadedBytes = 0;
+
+          httpRequest.on('dataReceive', (data) => {
+            loadedBytes += data.byteLength;
+            progressCallback.onProgress(loadedBytes, totalBytes);
+          });
+
+          httpRequest.on('dataReceiveProgress', (totalSize, currentSize) => {
+            totalBytes = totalSize;
+            loadedBytes = currentSize;
+            progressCallback.onProgress(currentSize, totalSize);
+          });
+        }
+
+        // 发送请求
+        httpRequest.request(options.url, requestOptions)
+          .then((response) => {
+            progressCallback?.onComplete();
+            resolve(response);
+          })
+          .catch((error: BusinessError) => {
+            progressCallback?.onError(new Error(error.message));
+            reject(error);
+          });
+
+      } catch (error) {
+        progressCallback?.onError(error instanceof Error ? error : new Error(String(error)));
+        reject(error);
+      }
+    });
+  }
+
+  /**
+   * 上传文件
+   * @param url 上传URL
+   * @param filePath 文件路径
+   * @param fieldName 字段名
+   * @param headers 请求头
+   * @param progressCallback 进度回调
+   * @returns 上传响应
+   */
+  static async uploadFile(
+    url: string,
+    filePath: string,
+    fieldName: string = 'file',
+    headers: Record<string, string> = {},
+    progressCallback?: UploadProgressCallback
+  ): Promise<http.HttpResponse> {
+    try {
+      // 验证文件
+      if (!FileUtils.isValidImageType(filePath)) {
+        throw new Error('不支持的文件类型');
+      }
+
+      if (FileUtils.isFileSizeExceeded(filePath)) {
+        throw new Error('文件大小超过限制');
+      }
+
+      // 读取并压缩图片
+      const imageBuffer = await FileUtils.readAndCompressImage(filePath);
+      const fileName = FileUtils.generateUniqueFileName('image.jpg');
+
+      // 创建FormData
+      const formData = FileUtils.createBinaryFormData(imageBuffer, fileName, fieldName);
+
+      // 设置请求头
+      const uploadHeaders = {
+        ...headers,
+        'Content-Type': `multipart/form-data; boundary=${formData.boundary}`,
+        'Content-Length': formData.data.byteLength.toString()
+      };
+
+      // 发送请求
+      return await HttpUtils.createRequestWithProgress({
+        url,
+        method: http.RequestMethod.POST,
+        header: uploadHeaders,
+        extraData: formData.data,
+        connectTimeout: 60000,
+        readTimeout: 120000
+      }, progressCallback);
+
+    } catch (error) {
+      console.error('文件上传失败:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * 上传多个文件
+   * @param url 上传URL
+   * @param filePaths 文件路径数组
+   * @param fieldName 字段名前缀
+   * @param headers 请求头
+   * @param progressCallback 进度回调
+   * @returns 上传响应
+   */
+  static async uploadMultipleFiles(
+    url: string,
+    filePaths: string[],
+    fieldName: string = 'files',
+    headers: Record<string, string> = {},
+    progressCallback?: UploadProgressCallback
+  ): Promise<http.HttpResponse> {
+    try {
+      const boundary = '----WebKitFormBoundary' + Math.random().toString(36).substring(2);
+      let totalSize = 0;
+      const fileBuffers: ArrayBuffer[] = [];
+
+      // 处理每个文件
+      for (let i = 0; i < filePaths.length; i++) {
+        const filePath = filePaths[i];
+
+        // 验证文件
+        if (!(await FileUtils.isValidImageType(filePath))) {
+          console.warn(`跳过不支持的文件: ${filePath}`);
+          continue;
+        }
+
+        if (FileUtils.isFileSizeExceeded(filePath)) {
+          console.warn(`跳过过大的文件: ${filePath}`);
+          continue;
+        }
+
+        // 读取并压缩图片
+        const imageBuffer = await FileUtils.readAndCompressImage(filePath);
+        const fileName = FileUtils.generateUniqueFileName(`image_${i}.jpg`);
+
+        // 构建单个文件的FormData部分
+        const fileHeader = [
+          `--${boundary}`,
+          `Content-Disposition: form-data; name="${fieldName}[${i}]"; filename="${fileName}"`,
+          'Content-Type: image/jpeg',
+          '',
+          ''
+        ].join('\r\n');
+
+        const fileFooter = '\r\n';
+
+        const headerEncoder = new TextEncoder();
+        const footerEncoder = new TextEncoder();
+
+        const headerBuffer = headerEncoder.encode(fileHeader).buffer;
+        const footerBuffer = footerEncoder.encode(fileFooter).buffer;
+
+        fileBuffers.push(headerBuffer);
+        fileBuffers.push(imageBuffer);
+        fileBuffers.push(footerBuffer);
+
+        totalSize += headerBuffer.byteLength + imageBuffer.byteLength + footerBuffer.byteLength;
+      }
+
+      // 添加结束边界
+      const endBoundary = `--${boundary}--\r\n`;
+      const endEncoder = new TextEncoder();
+      const endBuffer = endEncoder.encode(endBoundary).buffer;
+      fileBuffers.push(endBuffer);
+      totalSize += endBuffer.byteLength;
+
+      // 合并所有数据
+      const combinedBuffer = new ArrayBuffer(totalSize);
+      const combinedView = new Uint8Array(combinedBuffer);
+
+      let offset = 0;
+      for (const buffer of fileBuffers) {
+        combinedView.set(new Uint8Array(buffer), offset);
+        offset += buffer.byteLength;
+      }
+
+      // 设置请求头
+      const uploadHeaders = {
+        ...headers,
+        'Content-Type': `multipart/form-data; boundary=${boundary}`,
+        'Content-Length': totalSize.toString()
+      };
+
+      // 发送请求
+      return await HttpUtils.createRequestWithProgress({
+        url,
+        method: http.RequestMethod.POST,
+        header: uploadHeaders,
+        extraData: combinedBuffer,
+        connectTimeout: 60000,
+        readTimeout: 120000
+      }, progressCallback);
+
+    } catch (error) {
+      console.error('多文件上传失败:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * 带重试机制的请求
+   * @param options 请求选项
+   * @param maxRetries 最大重试次数
+   * @param retryDelay 重试延迟（毫秒）
+   * @returns 响应
+   */
+  static async requestWithRetry(
+    options: RequestOptions,
+    maxRetries: number = 3,
+    retryDelay: number = 1000
+  ): Promise<http.HttpResponse> {
+    let lastError: Error | null = null;
+
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        console.log(`HTTP请求尝试 ${attempt}/${maxRetries}: ${options.url}`);
+
+        const response = await http.createHttp().request(options.url, {
+          method: options.method || http.RequestMethod.GET,
+          header: options.header || {},
+          extraData: options.extraData,
+          connectTimeout: options.connectTimeout || 30000,
+          readTimeout: options.readTimeout || 30000
+        });
+
+        // 如果响应成功，直接返回
+        if (response.responseCode >= 200 && response.responseCode < 300) {
+          return response;
+        }
+
+        // 如果是客户端错误（4xx），不重试
+        if (response.responseCode >= 400 && response.responseCode < 500) {
+          throw new Error(`HTTP ${response.responseCode}: ${response.result}`);
+        }
+
+        // 服务器错误，继续重试
+        throw new Error(`HTTP ${response.responseCode}: ${response.result}`);
+
+      } catch (error) {
+        lastError = error instanceof Error ? error : new Error(String(error));
+
+        if (attempt < maxRetries) {
+          console.warn(`请求失败，${retryDelay}ms后重试:`, lastError.message);
+          await HttpUtils.delay(retryDelay * attempt); // 指数退避
+        }
+      }
+    }
+
+    throw lastError || new Error('请求失败');
+  }
+
+  /**
+   * 延迟函数
+   * @param ms 延迟时间（毫秒）
+   */
+  private static delay(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  /**
+   * 安全地解析JSON响应
+   * @param response HTTP响应
+   * @returns 解析后的对象
+   */
+  static safeParseJSON<T>(response: http.HttpResponse): T {
+    try {
+      if (typeof response.result === 'string') {
+        return JSON.parse(response.result) as T;
+      } else if (response.result instanceof ArrayBuffer) {
+        const decoder = new TextDecoder();
+        const jsonString = decoder.decode(response.result);
+        return JSON.parse(jsonString) as T;
+      } else {
+        throw new Error('不支持的响应数据类型');
+      }
+    } catch (error) {
+      console.error('JSON解析失败:', error);
+      throw new Error(`响应解析失败: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  /**
+   * 生成随机边界字符串
+   * @returns 边界字符串
+   */
+  static generateBoundary(): string {
+    return '----WebKitFormBoundary' + Math.random().toString(36).substring(2);
+  }
+}
+
+/**
+ * HTTP请求选项接口
+ */
+export interface RequestOptions {
+  url: string;
+  method?: http.RequestMethod;
+  header?: Record<string, string>;
+  extraData?: string | Object | ArrayBuffer;
+  connectTimeout?: number;
+  readTimeout?: number;
+}

@@ -7,6 +7,8 @@
 interface EndpointsConfig {
   recognizeItem: string;
   recognizeOrder: string;
+  recognizeMultiOrder: string;
+  recognizePhysical: string;
   status: string;
 }
 
@@ -49,8 +51,10 @@ export interface AIRecognitionConfig {
 const PRODUCTION_CONFIG: AIRecognitionConfig = {
   apiBaseUrl: 'https://t.3i0.cn/api',
   endpoints: {
-    recognizeItem: '/ai/recognize',
-    recognizeOrder: '/ai/photo-recognize',
+    recognizeItem: '/ai/recognize',        // 通用商品识别（多商品）
+    recognizeOrder: '/ai/photo-recognize',  // 简化商品识别（单商品）
+    recognizeMultiOrder: '/ai/multi-recognize', // 多商品订单识别
+    recognizePhysical: '/ai/physical-recognize', // 实物商品识别
     status: '/ai/status'
   },
   timeout: {
@@ -64,17 +68,19 @@ const PRODUCTION_CONFIG: AIRecognitionConfig = {
   },
   upload: {
     maxFileSize: 10 * 1024 * 1024, // 10MB
-    allowedTypes: ['image/jpeg', 'image/png', 'image/jpg'],
+    allowedTypes: ['image/jpeg', 'image/png', 'image/jpg', 'image/webp'],
     imageQuality: 0.8
   }
 };
 
 // 开发环境配置
 const DEVELOPMENT_CONFIG: AIRecognitionConfig = {
-  apiBaseUrl: 'http://211.159.179.141:3001/api',
+  apiBaseUrl: 'https://t.3i0.cn/api',
   endpoints: {
-    recognizeItem: '/ai/recognize',
-    recognizeOrder: '/ai/photo-recognize',
+    recognizeItem: '/ai/recognize',        // 通用商品识别（多商品）
+    recognizeOrder: '/ai/photo-recognize',  // 简化商品识别（单商品）
+    recognizeMultiOrder: '/ai/multi-recognize', // 多商品订单识别
+    recognizePhysical: '/ai/physical-recognize', // 实物商品识别
     status: '/ai/status'
   },
   timeout: {
@@ -88,7 +94,7 @@ const DEVELOPMENT_CONFIG: AIRecognitionConfig = {
   },
   upload: {
     maxFileSize: 10 * 1024 * 1024, // 10MB
-    allowedTypes: ['image/jpeg', 'image/png', 'image/jpg'],
+    allowedTypes: ['image/jpeg', 'image/png', 'image/jpg', 'image/webp'],
     imageQuality: 0.8
   }
 };
@@ -112,6 +118,10 @@ export function getAIRecognitionUrl(endpoint: string): string {
     return `${config.apiBaseUrl}${config.endpoints.recognizeItem}`;
   } else if (endpoint === 'recognizeOrder') {
     return `${config.apiBaseUrl}${config.endpoints.recognizeOrder}`;
+  } else if (endpoint === 'recognizeMultiOrder') {
+    return `${config.apiBaseUrl}${config.endpoints.recognizeMultiOrder}`;
+  } else if (endpoint === 'recognizePhysical') {
+    return `${config.apiBaseUrl}${config.endpoints.recognizePhysical}`;
   } else if (endpoint === 'status') {
     return `${config.apiBaseUrl}${config.endpoints.status}`;
   } else {
