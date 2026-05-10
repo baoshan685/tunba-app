@@ -49,7 +49,7 @@ export interface AIRecognitionConfig {
 
 // 生产环境配置
 const PRODUCTION_CONFIG: AIRecognitionConfig = {
-  apiBaseUrl: 'https://t.3i0.cn/api',
+  apiBaseUrl: 'https://www.bietun.cn/api',
   endpoints: {
     recognizeItem: '/ai/recognize',        // 通用商品识别（多商品）
     recognizeOrder: '/ai/photo-recognize',  // 简化商品识别（单商品）
@@ -75,7 +75,7 @@ const PRODUCTION_CONFIG: AIRecognitionConfig = {
 
 // 开发环境配置
 const DEVELOPMENT_CONFIG: AIRecognitionConfig = {
-  apiBaseUrl: 'https://t.3i0.cn/api',
+  apiBaseUrl: 'https://www.bietun.cn/api',
   endpoints: {
     recognizeItem: '/ai/recognize',        // 通用商品识别（多商品）
     recognizeOrder: '/ai/photo-recognize',  // 简化商品识别（单商品）

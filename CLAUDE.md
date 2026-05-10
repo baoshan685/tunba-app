@@ -174,8 +174,8 @@ node api_comprehensive_test.js
 ## API集成
 
 ### 后端服务配置
-- 生产环境：`https://t.3i0.cn/api`
-- 开发环境：`http://211.159.179.141:3001/api`
+- 生产环境：`https://www.bietun.cn/api`
+- 开发环境：`https://www.bietun.cn/api`
 
 ### 主要API端点
 - 物品管理：`/items` (CRUD操作)

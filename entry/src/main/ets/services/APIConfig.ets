@@ -45,11 +45,11 @@ interface Upload {
 
 export class APIConfig {
   // 生产环境配置
-  private static readonly PRODUCTION_BASE_URL = 'https://t.3i0.cn';
+  private static readonly PRODUCTION_BASE_URL = 'https://www.bietun.cn';
   private static readonly PRODUCTION_API_BASE_URL = `${APIConfig.PRODUCTION_BASE_URL}/api`;
 
   // 开发环境配置
-  private static readonly DEVELOPMENT_BASE_URL = 'http://211.159.179.141:3001';
+  private static readonly DEVELOPMENT_BASE_URL = 'https://www.bietun.cn';
   private static readonly DEVELOPMENT_API_BASE_URL = `${APIConfig.DEVELOPMENT_BASE_URL}/api`;
 
   // 环境配置
