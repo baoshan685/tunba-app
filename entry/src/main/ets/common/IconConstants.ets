@@ -1,5 +1,4 @@
 import { ModernIconConstants } from "../common/ModernIconConstants";
-import { CompatibleIcon } from "./CompatibleIcon";
 /**
  * 应用图标系统常量配置
  * 统一管理所有图标资源，提供完整的图标设计规范
@@ -251,8 +250,8 @@ export class IconConstants {
 
   // ========== 图标选择器 ==========
   // 根据状态获取对应图标
-  static getStatusIcon(status: string): Resource {
-    const statusIconMap: Record<string, Resource> = {
+  static getStatusIcon(status: string): string | Resource {
+    const statusIconMap: Record<string, string | Resource> = {
       'normal': IconConstants.ITEM_NORMAL,
       'sufficient': IconConstants.ITEM_SUFFICIENT,
       'warning': IconConstants.ITEM_WARNING,
@@ -269,9 +268,9 @@ export class IconConstants {
   }
 
   // 根据分类获取对应图标
-  static getCategoryIcon(category: string): Resource {
+  static getCategoryIcon(category: string): string | Resource {
     const key = (category || '').toLowerCase();
-    const map: Record<string, Resource> = {
+    const map: Record<string, string | Resource> = {
       // 中文分类
       '食品': ModernIconConstants.CATEGORY_FOOD,
       '水果': ModernIconConstants.CATEGORY_FRUIT,
