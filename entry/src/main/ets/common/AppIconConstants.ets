@@ -21,107 +21,107 @@ export class IconSize {
  */
 export class AppIconConstants {
   // ========== 底栏导航图标 ==========
-  static readonly TAB_HOME = $r('app.media.首页');
-  static readonly TAB_HOME_ACTIVE = $r('app.media.首页');
-  static readonly TAB_ITEMS = $r('app.media.物品');
-  static readonly TAB_ITEMS_ACTIVE = $r('app.media.物品');
-  static readonly TAB_ADD = $r('app.media.添加');
-  static readonly TAB_ADD_ACTIVE = $r('app.media.添加');
-  static readonly TAB_STATS = $r('app.media.统计');
-  static readonly TAB_STATS_ACTIVE = $r('app.media.统计分析');
-  static readonly TAB_PROFILE = $r('app.media.我的');
-  static readonly TAB_PROFILE_ACTIVE = $r('app.media.我的');
+  static readonly TAB_HOME = $r('app.media.tab_bar_home');
+  static readonly TAB_HOME_ACTIVE = $r('app.media.tab_bar_home');
+  static readonly TAB_ITEMS = $r('app.media.tab_bar_items');
+  static readonly TAB_ITEMS_ACTIVE = $r('app.media.tab_bar_items');
+  static readonly TAB_ADD = $r('app.media.tab_bar_add');
+  static readonly TAB_ADD_ACTIVE = $r('app.media.tab_bar_add');
+  static readonly TAB_STATS = $r('app.media.tab_bar_stats');
+  static readonly TAB_STATS_ACTIVE = $r('app.media.tab_bar_logo_stats');
+  static readonly TAB_PROFILE = $r('app.media.tab_bar_profile');
+  static readonly TAB_PROFILE_ACTIVE = $r('app.media.tab_bar_profile');
 
   // ========== 底栏 logo 图标 ==========
-  static readonly TAB_HOME_LOGO = $r('app.media.首页');
-  static readonly TAB_ITEMS_LOGO = $r('app.media.物品');
-  static readonly TAB_ADD_LOGO = $r('app.media.添加');
-  static readonly TAB_STATS_LOGO = $r('app.media.统计分析');
-  static readonly TAB_PROFILE_LOGO = $r('app.media.我的');
+  static readonly TAB_HOME_LOGO = $r('app.media.tab_bar_logo_home');
+  static readonly TAB_ITEMS_LOGO = $r('app.media.tab_bar_logo_items');
+  static readonly TAB_ADD_LOGO = $r('app.media.tab_bar_logo_add');
+  static readonly TAB_STATS_LOGO = $r('app.media.tab_bar_logo_stats');
+  static readonly TAB_PROFILE_LOGO = $r('app.media.tab_bar_logo_profile');
 
   // ========== 快捷操作图标 ==========
-  static readonly QUICK_CAMERA = $r('app.media.拍照添加');
-  static readonly QUICK_SEARCH = $r('app.media.查找物品');
-  static readonly QUICK_LOCATION = $r('app.media.位置管理');
-  static readonly QUICK_ORDER = $r('app.media.订单导入');
+  static readonly QUICK_CAMERA = $r('app.media.quick_action_camera');
+  static readonly QUICK_SEARCH = $r('app.media.quick_action_search');
+  static readonly QUICK_LOCATION = $r('app.media.quick_action_location');
+  static readonly QUICK_ORDER = $r('app.media.quick_action_order');
 
   // ========== 添加页面图标 ==========
-  static readonly ADD_CAMERA = $r('app.media.拍照添加');
-  static readonly ADD_PHOTO = $r('app.media.上传照片');
-  static readonly ADD_RECOGNIZE = $r('app.media.实物识别');
-  static readonly ADD_ORDER = $r('app.media.订单识别');
-  static readonly ADD_RECEIPT = $r('app.media.拍摄小票');
-  static readonly ADD_SCREENSHOT = $r('app.media.上传截图');
+  static readonly ADD_CAMERA = $r('app.media.add_camera');
+  static readonly ADD_PHOTO = $r('app.media.add_upload_photo');
+  static readonly ADD_RECOGNIZE = $r('app.media.add_recognize_item');
+  static readonly ADD_ORDER = $r('app.media.add_recognize_order');
+  static readonly ADD_RECEIPT = $r('app.media.add_scan_receipt');
+  static readonly ADD_SCREENSHOT = $r('app.media.add_upload_screenshot');
 
   // ========== 物品分类图标 ==========
-  static readonly CATEGORY_FOOD = $r('app.media.食品');
-  static readonly CATEGORY_DAILY = $r('app.media.日用品');
-  static readonly CATEGORY_CLEANING = $r('app.media.清洁用品');
-  static readonly CATEGORY_MEDICINE = $r('app.media.药品');
-  static readonly CATEGORY_SKINCARE = $r('app.media.护肤品');
-  static readonly CATEGORY_OTHER = $r('app.media.其他');
+  static readonly CATEGORY_FOOD = $r('app.media.item_category_food');
+  static readonly CATEGORY_DAILY = $r('app.media.item_category_daily');
+  static readonly CATEGORY_CLEANING = $r('app.media.item_category_cleaning');
+  static readonly CATEGORY_MEDICINE = $r('app.media.item_category_medicine');
+  static readonly CATEGORY_SKINCARE = $r('app.media.item_category_skincare');
+  static readonly CATEGORY_OTHER = $r('app.media.item_category_other');
 
   // ========== 物品类型图标 ==========
-  static readonly TYPE_FROZEN = $r('app.media.冷冻食品');
-  static readonly TYPE_COSMETICS = $r('app.media.化妆品');
-  static readonly TYPE_TOOLS = $r('app.media.化妆工具');
-  static readonly TYPE_ORAL = $r('app.media.口腔护理');
-  static readonly TYPE_DAIRY = $r('app.media.奶制品');
-  static readonly TYPE_DRY = $r('app.media.干货');
-  static readonly TYPE_SEAFOOD = $r('app.media.海鲜类');
-  static readonly TYPE_GRAIN = $r('app.media.粮油米面');
-  static readonly TYPE_MEAT = $r('app.media.肉类');
-  static readonly TYPE_VEGETABLE = $r('app.media.蔬菜');
-  static readonly TYPE_EGG = $r('app.media.蛋类');
-  static readonly TYPE_SEASONING = $r('app.media.调料');
-  static readonly TYPE_SOY = $r('app.media.豆制品');
-  static readonly TYPE_BODY = $r('app.media.身体清洁');
-  static readonly TYPE_GENERAL = $r('app.media.通用图标');
-  static readonly TYPE_SNACK = $r('app.media.零食');
+  static readonly TYPE_FROZEN = $r('app.media.item_type_frozen');
+  static readonly TYPE_COSMETICS = $r('app.media.item_type_cosmetics');
+  static readonly TYPE_TOOLS = $r('app.media.item_type_makeup_tools');
+  static readonly TYPE_ORAL = $r('app.media.item_type_oral_care');
+  static readonly TYPE_DAIRY = $r('app.media.item_type_dairy');
+  static readonly TYPE_DRY = $r('app.media.item_type_dry_goods');
+  static readonly TYPE_SEAFOOD = $r('app.media.item_type_seafood');
+  static readonly TYPE_GRAIN = $r('app.media.item_type_grain');
+  static readonly TYPE_MEAT = $r('app.media.item_type_meat');
+  static readonly TYPE_VEGETABLE = $r('app.media.item_type_vegetable');
+  static readonly TYPE_EGG = $r('app.media.item_type_egg');
+  static readonly TYPE_SEASONING = $r('app.media.item_type_seasoning');
+  static readonly TYPE_SOY = $r('app.media.item_type_soy');
+  static readonly TYPE_BODY = $r('app.media.item_type_body_care');
+  static readonly TYPE_GENERAL = $r('app.media.item_type_general');
+  static readonly TYPE_SNACK = $r('app.media.item_type_snack');
 
   // ========== 位置图标 ==========
-  static readonly LOCATION_KITCHEN = $r('app.media.厨房');
-  static readonly LOCATION_LIVING = $r('app.media.客厅');
-  static readonly LOCATION_MASTER = $r('app.media.主卧');
-  static readonly LOCATION_SECOND = $r('app.media.次卧');
-  static readonly LOCATION_BATH = $r('app.media.卫生间');
-  static readonly LOCATION_STORAGE = $r('app.media.储物室');
+  static readonly LOCATION_KITCHEN = $r('app.media.location_kitchen');
+  static readonly LOCATION_LIVING = $r('app.media.location_living_room');
+  static readonly LOCATION_MASTER = $r('app.media.location_master_bedroom');
+  static readonly LOCATION_SECOND = $r('app.media.location_second_bedroom');
+  static readonly LOCATION_BATH = $r('app.media.location_bathroom');
+  static readonly LOCATION_STORAGE = $r('app.media.location_storage');
 
   // ========== 我的页面图标 ==========
-  static readonly PROFILE_LOCATION = $r('app.media.位置管理');
-  static readonly PROFILE_REMINDER = $r('app.media.提醒管理');
-  static readonly PROFILE_EDIT = $r('app.media.编辑资料');
-  static readonly PROFILE_SETTINGS = $r('app.media.设置');
-  static readonly PROFILE_HELP = $r('app.media.帮助中心');
-  static readonly PROFILE_LOGOUT = $r('app.media.退出');
+  static readonly PROFILE_LOCATION = $r('app.media.profile_location');
+  static readonly PROFILE_REMINDER = $r('app.media.profile_reminder');
+  static readonly PROFILE_EDIT = $r('app.media.profile_edit');
+  static readonly PROFILE_SETTINGS = $r('app.media.profile_settings');
+  static readonly PROFILE_HELP = $r('app.media.profile_help');
+  static readonly PROFILE_LOGOUT = $r('app.media.profile_logout');
 
   // ========== 提醒管理图标 ==========
-  static readonly REMINDER_EXPIRY = $r('app.media.到期提醒');
-  static readonly REMINDER_RESTOCK = $r('app.media.补货提醒');
-  static readonly REMINDER_EDIT = $r('app.media.编辑');
-  static readonly REMINDER_DELETE = $r('app.media.删除');
+  static readonly REMINDER_EXPIRY = $r('app.media.reminder_expiry_alert');
+  static readonly REMINDER_RESTOCK = $r('app.media.reminder_restock_alert');
+  static readonly REMINDER_EDIT = $r('app.media.reminder_edit');
+  static readonly REMINDER_DELETE = $r('app.media.reminder_delete');
 
   // ========== 今日提醒图标 ==========
-  static readonly ALERT_EXPIRING = $r('app.media.即将到期');
-  static readonly ALERT_LOW_STOCK = $r('app.media.库存不足');
+  static readonly ALERT_EXPIRING = $r('app.media.today_alert_expiring_soon');
+  static readonly ALERT_LOW_STOCK = $r('app.media.today_alert_low_stock');
 
   // ========== 物品详情图标 ==========
-  static readonly DETAIL_INFO = $r('app.media.基本信息');
-  static readonly DETAIL_LOCATION = $r('app.media.位置');
-  static readonly DETAIL_STOCK = $r('app.media.库存');
-  static readonly DETAIL_DATE = $r('app.media.日期');
-  static readonly DETAIL_PRICE = $r('app.media.价格');
-  static readonly DETAIL_CONSUMPTION = $r('app.media.消耗速度');
+  static readonly DETAIL_INFO = $r('app.media.item_detail_info');
+  static readonly DETAIL_LOCATION = $r('app.media.item_detail_location');
+  static readonly DETAIL_STOCK = $r('app.media.item_detail_stock');
+  static readonly DETAIL_DATE = $r('app.media.item_detail_date');
+  static readonly DETAIL_PRICE = $r('app.media.item_detail_price');
+  static readonly DETAIL_CONSUMPTION = $r('app.media.item_detail_consumption');
 
   // ========== 密码图标 ==========
-  static readonly PASSWORD_SHOW = $r('app.media.显示密码');
-  static readonly PASSWORD_HIDE = $r('app.media.隐藏密码');
+  static readonly PASSWORD_SHOW = $r('app.media.password_show');
+  static readonly PASSWORD_HIDE = $r('app.media.password_hide');
 
   // ========== 通用操作图标 ==========
-  static readonly ICON_ADD = $r('app.media.加号');
-  static readonly ICON_BACK = $r('app.media.返回');
-  static readonly ICON_AVATAR = $r('app.media.头像');
-  static readonly ICON_EMAIL = $r('app.media.邮箱');
+  static readonly ICON_ADD = $r('app.media.extra_add');
+  static readonly ICON_BACK = $r('app.media.extra_back');
+  static readonly ICON_AVATAR = $r('app.media.extra_avatar');
+  static readonly ICON_EMAIL = $r('app.media.extra_email');
 
   // ========== 通用图标（保留旧资源兼容） ==========
   static readonly ICON_BACK_OLD = $r('app.media.ic_back');
@@ -150,8 +150,7 @@ export class AppIconConstants {
       'skincare': AppIconConstants.CATEGORY_SKINCARE,
       'cosmetics': AppIconConstants.CATEGORY_SKINCARE,
       'other': AppIconConstants.CATEGORY_OTHER,
-      'daily_use': AppIconConstants.CATEGORY_DAILY,
-      'cosmetics': AppIconConstants.CATEGORY_SKINCARE
+      'daily_use': AppIconConstants.CATEGORY_DAILY
     };
     return map[key] || map[category] || AppIconConstants.CATEGORY_OTHER;
   }
