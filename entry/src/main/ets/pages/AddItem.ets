@@ -2,20 +2,15 @@ import router from '@ohos.router';
 import { itemStore } from '../store/ItemStore';
 import { ITEM_CATEGORIES, ITEM_UNITS, COMMON_LOCATIONS } from '../utils/Constants';
 import { StyleConstants } from '../common/StyleConstants';
-import { ModernIconConstants } from "../common/ModernIconConstants";
-import { CompatibleIcon } from "../components/CompatibleIcon";
+import { IconConstants } from '../common/IconConstants';
 import { Icon, StatusIcon, CategoryIcon } from '../components/IconComponents';
 import { TabBar } from '../components/TabBar';
 import { navigationManager } from '../common/NavigationManager';
-import { FixedAIRecognitionService } from '../services/FixedAIRecognitionService';
+import { enhancedAIRecognitionService } from '../services/EnhancedAIRecognitionService';
 import { AuthAPIService, createAuthAPIService } from '../services/AuthAPIService';
 import { StorageService } from '../services/StorageService';
 import { createAuthStore, AuthStore } from '../store/AuthStore';
 import { AIItem, AIOrderItem } from '../models/ApiModels';
-import { AIRecognitionResponse, AIOrderRecognitionResponse } from '../services/AIRecognitionConfig';
-import { ProcessedItemData, SmartDataProcessor } from '../services/SmartDataProcessor';
-import { MultiItemSelector } from '../components/MultiItemSelector';
-import { aiRecognitionService } from '../services/AIRecognitionService';
 import { Context } from '@kit.AbilityKit';
 import camera from '@ohos.multimedia.camera';
 import image from '@ohos.multimedia.image';
@@ -24,10 +19,21 @@ import fs from '@ohos.file.fs';
 import common from '@ohos.app.ability.common';
 import { BusinessError } from '@ohos.base';
 
-// 数据接口定义
-interface SelectOption {
-  value: string;
-  label: string;
+// 本地接口定义
+interface OrderData {
+  orderNumber?: string;
+  items?: OrderItem[];
+  totalPrice?: number;
+  orderDate?: string;
+}
+
+interface OrderItem {
+  name: string;
+  brand?: string;
+  category?: string;
+  quantity: number;
+  unit: string;
+  price?: number;
 }
 
 interface AddItemFormData {
@@ -54,8 +60,11 @@ interface RecognitionResult {
   name: string;
   brand?: string;
   category?: string;
-  quantity?: number;
-  unit?: string;
+}
+
+interface SelectOption {
+  value: string;
+  selected: boolean;
 }
 
 interface Option {
@@ -63,21 +72,9 @@ interface Option {
   value: string;
 }
 
-// AI识别响应数据接口
-interface AIRecognitionResultData {
-  items?: (AIItem | AIOrderItem)[];
-}
-
-interface AIResponseData {
-  success: boolean;
-  data?: AIRecognitionResultData;
-  error?: string;
-}
-
 @Entry
 @Component
 struct AddItem {
-  // 表单数据
   @State formData: AddItemFormData = {
     name: '',
     category: ITEM_CATEGORIES[0].value,
@@ -89,51 +86,38 @@ struct AddItem {
     expiryDate: '',
     notes: ''
   };
-
-  // UI状态
   @State loading: boolean = false;
   @State errors: AddItemErrors = {};
-  @State errorMessage: string = '';
-  @State showSaveError: boolean = false;
-
-  // 添加模式
-  @State addMode: string = 'manual'; // 'manual' | 'camera' | 'gallery' | 'order-single' | 'order-multi'
-  @State showImagePreview: boolean = false;
-  @State capturedImage: string = '';
-  @State isRecognizing: boolean = false;
-  @State recognitionResult: RecognitionResult | null = null;
-
-  // 多商品识别相关状态
-  @State showMultiItemSelector: boolean = false;
-  @State recognizedItems: (AIOrderItem | AIItem)[] = [];
-  @State processedItems: ProcessedItemData[] = [];
-  @State currentProcessingIndex: number = 0;
-
-  // 服务实例
-  private context: Context = getContext(this);
-  private storageService: StorageService | null = null;
-  private authService: AuthAPIService | null = null;
-  private authStore: AuthStore | null = null;
+  
+  // 是否已识别物品信息
+  @State hasRecognizedItem: boolean = false;
 
   aboutToAppear() {
+    // 初始化服务和认证检查
     this.initializeServices();
-      this.checkAuthentication();
+    this.checkAuthentication();
+
+    // 初始化导航状态
     navigationManager.setCurrentPageContext('pages/AddItem');
     navigationManager.updateCurrentIndexFromRoute();
 
-    // 检查路由参数
+    // 检查是否有指定模式参数
     try {
       const params = router.getParams();
       if (params && (params as Record<string, Object>)['mode']) {
         const mode = (params as Record<string, Object>)['mode'] as string;
         if (mode === 'camera') {
-          this.addMode = 'camera';
-          setTimeout((): void => {
-          this.openCamera();
-        }, 500);
+          this.addMode = 'physical';
+          this.physicalInputMode = 'camera';
+          // 延迟打开相机，确保页面完全加载
+          setTimeout(() => {
+            this.openCamera();
+          }, 500);
         } else if (mode === 'gallery') {
-          this.addMode = 'gallery';
-          setTimeout((): void => {
+          this.addMode = 'physical';
+          this.physicalInputMode = 'gallery';
+          // 延迟打开相册，确保页面完全加载
+          setTimeout(() => {
             this.openGallery();
           }, 500);
         }
@@ -143,37 +127,57 @@ struct AddItem {
     }
   }
 
+  // 添加方式状态
+  @State private addMode: string = 'physical'; // 'physical' | 'order'
+
+  // 实物录入相关状态
+  @State private physicalInputMode: string = 'camera'; // 'camera' | 'gallery'
+  @State private capturedImage: string = '';
+  @State private recognitionResult: RecognitionResult | null = null;
+  @State private uploadedImage: string = '';
+  @State private isRecognizing: boolean = false;
+  @State private authError: boolean = false;
+
+  // 订单录入相关状态
+  @State private orderInputMode: string = 'screenshot'; // 'screenshot' | 'import'
+  @State private orderScreenshot: string = '';
+  @State private orderData: OrderData | null = null;
+  @State private parsedOrderItems: OrderItem[] = [];
+  @State private isParsingOrder: boolean = false;
+  @State private errorMessage: string = '';
+  @State private showSaveError: boolean = false;
+
+  // 服务实例
+  private context: Context = getContext(this);
+  private storageService: StorageService | null = null;
+  private authService: AuthAPIService | null = null;
+  private authStore: AuthStore | null = null;
+
   private initializeServices() {
     this.storageService = new StorageService(this.context);
     this.authService = createAuthAPIService(this.storageService);
     this.authStore = createAuthStore(this.storageService);
   }
 
-  // FixedAIRecognitionService是单例模式，不需要额外初始化
-
   private async checkAuthentication() {
     if (!this.authStore) {
-      console.error('AuthStore未初始化');
       this.navigateToLogin();
       return;
     }
 
     try {
-      console.log('开始恢复用户会话...');
+      // 尝试恢复会话
       await this.authStore.restoreSession();
 
+      // 检查是否已认证
       const isAuthenticated = this.authStore.isAuthenticated();
-      console.log('用户认证状态:', isAuthenticated);
 
       if (!isAuthenticated) {
-        console.log('用户未认证，跳转到登录页面');
+        // 未登录，跳转到登录页面
         this.navigateToLogin();
-      } else {
-        console.log('用户已认证，可以继续使用AI识别功能');
       }
     } catch (error) {
       console.error('认证检查失败:', error);
-      console.log('认证失败，跳转到登录页面');
       this.navigateToLogin();
     }
   }
@@ -188,709 +192,332 @@ struct AddItem {
 
   build() {
     Column() {
-      // 顶部导航栏
-      this.TopNavigation();
-
-      // 全局错误提示区域
-      if (this.errorMessage && !this.showImagePreview) {
-        this.GlobalErrorBanner();
-      }
-
       // 主要内容区域
-      Scroll() {
-        Column() {
-          // 实物识别卡片
-          this.PhysicalRecognitionCard();
-
-          // 订单识别卡片
-          this.OrderRecognitionCard();
-
-          // AI智能识别提示
-          this.AIRecognitionHint();
-
-          // 图片预览区域（仅在拍照或上传后显示）
-          if (this.showImagePreview && this.capturedImage) {
-            this.ImagePreviewCard();
-          }
-
-          // 表单区域（仅在识别结果存在或手动添加模式时显示）
-          if (this.showFormSection()) {
-            this.FormSection();
-            this.SaveButton();
-          }
-        }
-        .width('100%')
-        .padding(16);
-      }
-      .layoutWeight(1);
-
-      // 底部导航
-      TabBar();
-
-      // 多商品选择器弹窗
-      if (this.showMultiItemSelector && this.recognizedItems.length > 0) {
-        MultiItemSelector({
-          items: this.recognizedItems,
-          onItemSelect: (index: number) => {
-            this.currentProcessingIndex = index;
-          },
-          onSaveItem: async (itemData: ProcessedItemData) => {
-            await this.saveProcessedItem(itemData);
-          },
-          onSaveAll: async (itemsData: ProcessedItemData[]) => {
-            await this.saveMultipleItems(itemsData);
-          },
-          onClose: () => {
-            this.showMultiItemSelector = false;
-            this.recognizedItems = [];
-            this.processedItems = [];
-          }
-        });
-      }
-    }
-    .width('100%')
-    .height('100%')
-    .backgroundColor(StyleConstants.BACKGROUND_SECONDARY);
-  }
-
-  @Builder TopNavigation() {
-    Row() {
-      Button('←')
-        .width(28)
-        .height(28)
-        .backgroundColor('#EFF6FF')
-        .borderRadius(20)
-        .fontSize(16)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(StyleConstants.PRIMARY_COLOR)
-        .onClick(() => router.back());
-
-      Text('添加物品')
-        .fontSize(20)
-        .fontWeight(FontWeight.Medium)
-        .fontColor('#0F172B')
-        .layoutWeight(1)
-        .textAlign(TextAlign.Center);
-    }
-    .width('100%')
-    .padding({ left: 16, right: 16, top: 8, bottom: 8 })
-    .backgroundColor(StyleConstants.BACKGROUND_CARD)
-    .shadow({ radius: 2, color: StyleConstants.GRAY_200, offsetX: 0, offsetY: 2 });
-  }
-
-  @Builder GlobalErrorBanner() {
-    Row() {
-      Text('⚠️')
-        .fontSize(16)
-        .margin({ right: 8 });
-
-      Text(this.errorMessage)
-        .fontSize(14)
-        .fontColor('#FFFFFF')
-        .fontWeight(FontWeight.Medium)
-        .layoutWeight(1)
-        .maxLines(2)
-        .textOverflow({ overflow: TextOverflow.Ellipsis });
-
-      Button('×')
-        .width(24)
-        .height(24)
-        .backgroundColor('rgba(255, 255, 255, 0.2)')
-        .borderRadius(12)
-        .fontSize(16)
-        .fontColor('#FFFFFF')
-        .onClick(() => {
-          this.errorMessage = '';
-        });
-    }
-    .width('100%')
-    .padding({ left: 16, right: 16, top: 12, bottom: 12 })
-    .backgroundColor('#EF4444')
-    .alignItems(VerticalAlign.Center);
-  }
-
-  @Builder PhysicalRecognitionCard() {
-    Column() {
-      Row() {
-        // 实物识别图标
+      Column() {
+        // 顶部标题栏
         Row() {
-          Text('🔍')
-            .fontSize(20)
-            .fontWeight(FontWeight.Bold);
-        }
-        .width(32)
-        .height(32)
-        .backgroundColor('#DBEAFE')
-        .borderRadius(20)
-        .justifyContent(FlexAlign.Center)
-        .alignItems(VerticalAlign.Center);
-
-        Text('实物识别')
-          .fontSize(16)
-          .fontWeight(FontWeight.Medium)
-          .fontColor('#0F172B')
-          .margin({ left: 12 });
-      }
-      .alignItems(VerticalAlign.Center)
-      .width('100%')
-      .margin({ bottom: 16 });
-
-      Row() {
-        // 拍照添加按钮
-        Button() {
-          Column() {
-            Text('📷')
-              .fontSize(20)
-              .margin({ bottom: 8 });
-
-            Text('拍照添加')
-              .fontSize(14)
-              .fontWeight(FontWeight.Medium)
-              .fontColor('#FFFFFF');
+          Button() {
+            Icon({
+              icon: IconConstants.ICON_BACK,
+              iconSize: 'medium',
+              color: StyleConstants.PRIMARY_COLOR
+            });
           }
-          .padding({ top: 20, bottom: 12 })
-        }
-        .width(147)
-        .height(80)
-        .backgroundColor('#155DFC')
-        .borderRadius(28)
-        .onClick(() => {
-          this.addMode = 'camera';
-          this.openCamera();
-        });
-
-        // 上传照片按钮
-        Button() {
-          Column() {
-            Text('📁')
-              .fontSize(20)
-              .margin({ bottom: 8 });
-
-            Text('上传照片')
-              .fontSize(14)
-              .fontWeight(FontWeight.Medium)
-              .fontColor('#314158');
-          }
-          .padding({ top: 20, bottom: 12 })
-        }
-        .width(147)
-        .height(80)
-        .backgroundColor('#F8FAFC')
-        .borderRadius(28)
-        .border({ width: 1, color: '#E2E8F0' })
-        .onClick(() => {
-          this.addMode = 'gallery';
-          this.openGallery();
-        });
-      }
-      .width('100%')
-      .justifyContent(FlexAlign.SpaceBetween);
-    }
-    .width('100%')
-    .padding({ top: 25, left: 25, right: 25, bottom: 16 })
-    .backgroundColor(StyleConstants.BACKGROUND_CARD)
-    .borderRadius(28)
-    .margin({ bottom: 24 })
-    .border({ width: 1, color: '#F1F5F9' })
-    .shadow({ radius: 3, color: 'rgba(0, 0, 0, 0.05)', offsetX: 0, offsetY: 1 });
-  }
-
-  @Builder OrderRecognitionCard() {
-    Column() {
-      Row() {
-        // 订单识别图标
-        Row() {
-          Text('📋')
-            .fontSize(20)
-            .fontWeight(FontWeight.Bold);
-        }
-        .width(32)
-        .height(32)
-        .backgroundColor('#D1FAE5')
-        .borderRadius(20)
-        .justifyContent(FlexAlign.Center)
-        .alignItems(VerticalAlign.Center);
-
-        Column() {
-          Text('订单识别')
-            .fontSize(16)
-            .fontWeight(FontWeight.Medium)
-            .fontColor('#0F172B')
-            .alignSelf(ItemAlign.Start);
-
-          Text('智能识别订单中的商品信息')
-            .fontSize(12)
-            .fontColor('#64748B')
-            .margin({ top: 2 });
-        }
-        .alignItems(HorizontalAlign.Start)
-        .margin({ left: 12 });
-      }
-      .alignItems(VerticalAlign.Center)
-      .width('100%')
-      .margin({ bottom: 16 });
-
-      Row() {
-        // 单商品订单识别
-        Button() {
-          Column() {
-            Text('📦')
-              .fontSize(20)
-              .margin({ bottom: 8 });
-
-            Text('单商品订单')
-              .fontSize(14)
-              .fontWeight(FontWeight.Medium)
-              .fontColor('#FFFFFF');
-          }
-          .padding({ top: 20, bottom: 12 })
-        }
-        .width(147)
-        .height(80)
-        .backgroundColor('#00A63E')
-        .borderRadius(28)
-        .onClick(() => {
-          this.addMode = 'order-single';
-          this.openGallery();
-        });
-
-        // 多商品订单识别
-        Button() {
-          Column() {
-            Text('📋')
-              .fontSize(20)
-              .margin({ bottom: 8 });
-
-            Text('多商品订单')
-              .fontSize(14)
-              .fontWeight(FontWeight.Medium)
-              .fontColor('#FFFFFF');
-          }
-          .padding({ top: 20, bottom: 12 })
-        }
-        .width(147)
-        .height(80)
-        .backgroundColor('#155DFC')
-        .borderRadius(28)
-        .onClick(() => {
-          this.addMode = 'order-multi';
-          this.openGallery();
-        });
-      }
-      .width('100%')
-      .justifyContent(FlexAlign.SpaceBetween)
-      .margin({ bottom: 12 });
-
-      Row() {
-        // 手动输入按钮
-        Button() {
-          Column() {
-            Text('✏️')
-              .fontSize(18)
-              .margin({ bottom: 6 });
-
-            Text('手动输入')
-              .fontSize(13)
-              .fontWeight(FontWeight.Medium)
-              .fontColor('#314158');
-          }
-          .padding({ top: 16, bottom: 10 })
-        }
-        .width(147)
-        .height(70)
-        .backgroundColor('#F8FAFC')
-        .borderRadius(28)
-        .border({ width: 1, color: '#E2E8F0' })
-        .onClick(() => {
-          this.addMode = 'manual';
-          this.showImagePreview = false;
-          this.capturedImage = '';
-          this.recognitionResult = null;
-        });
-
-        // 使用说明
-        Column() {
-          Text('💡 支持购物小票、订单截图')
-            .fontSize(11)
-            .fontColor('#64748B')
-            .margin({ bottom: 2 });
-
-          Text('自动识别商品名称、价格、日期等')
-            .fontSize(11)
-            .fontColor('#64748B');
-        }
-        .alignItems(HorizontalAlign.Start)
-        .layoutWeight(1)
-        .margin({ left: 12 });
-      }
-      .width('100%')
-      .alignItems(VerticalAlign.Center);
-    }
-    .width('100%')
-    .padding({ top: 25, left: 25, right: 25, bottom: 16 })
-    .backgroundColor(StyleConstants.BACKGROUND_CARD)
-    .borderRadius(28)
-    .margin({ bottom: 24 })
-    .border({ width: 1, color: '#F1F5F9' })
-    .shadow({ radius: 3, color: 'rgba(0, 0, 0, 0.05)', offsetX: 0, offsetY: 1 });
-  }
-
-  @Builder AIRecognitionHint() {
-    Column() {
-      Row() {
-        // AI智能识别图标
-        Row() {
-          if (this.isRecognizing) {
-            LoadingProgress()
-              .width(14)
-              .height(14)
-              .color('#155DFC');
-          } else {
-            Text('🤖')
-              .fontSize(14)
-              .fontWeight(FontWeight.Bold);
-          }
-        }
-        .width(24)
-        .height(24)
-        .backgroundColor('#DBEAFE')
-        .borderRadius(20)
-        .justifyContent(FlexAlign.Center)
-        .alignItems(VerticalAlign.Center);
-
-        Column() {
-          Text('AI智能识别')
-            .fontSize(16)
-            .fontWeight(FontWeight.Medium)
-            .fontColor('#0F172B');
-
-          if (this.isRecognizing) {
-            Text('正在识别中，请稍候...')
-              .fontSize(12)
-              .fontColor('#155DFC')
-              .margin({ top: 2 });
-          }
-        }
-        .alignItems(HorizontalAlign.Start)
-        .margin({ left: 12 });
-      }
-      .alignItems(VerticalAlign.Center)
-      .width('100%')
-      .margin({ bottom: 8 });
-
-      if (!this.isRecognizing) {
-        Text('支持自动识别物品名称、分类、过期时间等信息，让添加更简单高效')
           .fontSize(14)
-          .fontColor('#45556C')
-          .lineHeight(20);
-      }
-    }
-    .width('100%')
-    .padding({ top: 17, left: 17, right: 17, bottom: this.isRecognizing ? 17 : 8 })
-    .backgroundColor(this.isRecognizing ? '#F0F8FF' : '#EFF6FF')
-    .borderRadius(28)
-    .margin({ bottom: 24 })
-    .border({ width: 1, color: this.isRecognizing ? '#155DFC' : '#DBEAFE' });
-  }
-
-  @Builder ImagePreviewCard() {
-    Column() {
-      Text('识别结果')
-        .fontSize(16)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(StyleConstants.TEXT_PRIMARY)
-        .alignSelf(ItemAlign.Start)
-        .margin({ bottom: 16 });
-
-      Row() {
-        Image(this.capturedImage)
-          .width(80)
-          .height(80)
-          .borderRadius(12)
-          .objectFit(ImageFit.Cover);
-
-        Column() {
-          if (this.isRecognizing) {
-            Row() {
-              LoadingProgress()
-                .width(16)
-                .height(16);
-              Text('正在识别中...')
-                .fontSize(14)
-                .fontColor(StyleConstants.TEXT_SECONDARY)
-                .margin({ left: 8 });
-            }
-          } else if (this.recognitionResult) {
-            Text(`物品：${this.recognitionResult.name}`)
-              .fontSize(14)
-              .fontColor(StyleConstants.TEXT_PRIMARY)
-              .margin({ bottom: 4 });
-
-            if (this.recognitionResult.brand) {
-              Text(`品牌：${this.recognitionResult.brand}`)
-                .fontSize(12)
-                .fontColor(StyleConstants.TEXT_SECONDARY)
-                .margin({ bottom: 4 });
-            }
-
-            if (this.recognitionResult.category) {
-              Text(`分类：${this.recognitionResult.category}`)
-                .fontSize(12)
-                .fontColor(StyleConstants.TEXT_SECONDARY);
-            }
-          } else if (this.errorMessage) {
-            // 显示识别错误信息
-            Column() {
-              Row() {
-                Text('⚠️')
-                  .fontSize(14)
-                  .margin({ right: 4 });
-                Text('识别失败')
-                  .fontSize(14)
-                  .fontColor('#EF4444')
-                  .fontWeight(FontWeight.Medium);
-              }
-              .margin({ bottom: 4 });
-
-              Text(this.errorMessage)
-                .fontSize(12)
-                .fontColor('#EF4444')
-                .maxLines(2)
-                .textOverflow({ overflow: TextOverflow.Ellipsis });
-
-              // 重新识别按钮
-              Button('重新识别')
-                .fontSize(12)
-                .backgroundColor('#EF4444')
-                .fontColor('#FFFFFF')
-                .borderRadius(6)
-                .padding({ left: 12, right: 12, top: 4, bottom: 4 })
-                .margin({ top: 8 })
-                .onClick(() => {
-                  this.errorMessage = '';
-                  this.recognizeImage();
-                });
-            }
-            .alignItems(HorizontalAlign.Start);
-          } else {
-            Text('点击图片重新选择')
-              .fontSize(14)
-              .fontColor(StyleConstants.TEXT_SECONDARY);
-          }
-        }
-        .layoutWeight(1)
-        .alignItems(HorizontalAlign.Start)
-        .margin({ left: 16 });
-
-        Button('重新选择')
-          .fontSize(12)
-          .backgroundColor(StyleConstants.BACKGROUND_INPUT)
-          .fontColor(StyleConstants.GRAY_700)
+          .fontColor(StyleConstants.PRIMARY_COLOR)
+          .backgroundColor('transparent')
           .onClick(() => {
-            if (this.addMode === 'camera') {
-              this.openCamera();
-            } else {
-              this.openGallery();
-            }
+            router.back();
           });
-      }
-      .width('100%')
-      .padding(16)
-      .backgroundColor(StyleConstants.BACKGROUND_HOVER)
-      .borderRadius(12);
-    }
-    .width('100%')
-    .margin({ bottom: 20 });
-  }
 
-  @Builder FormSection() {
-    Column() {
-      // 基本信息
-      Text('基本信息')
-        .fontSize(16)
-        .fontWeight(FontWeight.Medium)
-        .fontColor('#0F172B')
-        .alignSelf(ItemAlign.Start)
-        .margin({ bottom: 16 });
+          Text('添加物品')
+            .fontSize(18)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(StyleConstants.TEXT_PRIMARY)
+            .layoutWeight(1)
+            .textAlign(TextAlign.Center);
 
-      // 物品名称
-      this.FormField('物品名称 *', '请输入物品名称', this.formData.name, (value: string) => {
-        this.formData.name = value;
-        this.errors.name = value.trim() ? '' : '请输入物品名称';
-      }, this.errors.name);
-
-      // 品牌
-      this.FormField('品牌', '请输入品牌（可选）', this.formData.brand, (value: string) => {
-        this.formData.brand = value;
-      });
-
-      // 分类选择
-      this.FormSelect('分类 *', this.formData.category, ITEM_CATEGORIES, (value: string) => {
-        this.formData.category = value;
-      });
-
-      // 数量和单位
-      Row() {
-        Column() {
-          Text('数量 *')
+          Text('保存')
             .fontSize(14)
-            .fontWeight(FontWeight.Medium)
-            .fontColor('#374151')
-            .alignSelf(ItemAlign.Start);
-
-          Row() {
-            Button('−')
-              .fontSize(18)
-              .fontColor('#6B7280')
-              .backgroundColor('#F3F4F6')
-              .borderRadius(8)
-              .width(36)
-              .height(36)
-              .onClick(() => {
-                if (this.formData.quantity > 1) {
-                  this.formData.quantity--;
-                }
-              });
-
-            TextInput({ placeholder: '1', text: this.formData.quantity.toString() })
-              .fontSize(14)
-              .textAlign(TextAlign.Center)
-              .backgroundColor('#F3F4F6')
-              .borderRadius(8)
-              .width(60)
-              .height(36)
-              .type(InputType.Number)
-              .onChange((value: string) => {
-                const num = parseInt(value) || 1;
-                this.formData.quantity = Math.max(1, num);
-              });
-
-            Button('+')
-              .fontSize(18)
-              .fontColor('#6B7280')
-              .backgroundColor('#F3F4F6')
-              .borderRadius(8)
-              .width(36)
-              .height(36)
-              .onClick(() => {
-                this.formData.quantity++;
-              });
-          }
-          .justifyContent(FlexAlign.Center);
-        }
-        .layoutWeight(1);
-
-        // 单位选择
-        Column() {
-          Text('单位 *')
-            .fontSize(14)
-            .fontWeight(FontWeight.Medium)
-            .fontColor('#374151')
-            .alignSelf(ItemAlign.Start);
-
-          Select(this.createUnitOptions())
-            .selected(0)
-            .font({ size: 14 })
-            .onSelect((index: number, value: string) => {
-              if (index === 0) {
-                this.formData.unit = this.formData.unit;
-              } else {
-                this.formData.unit = ITEM_UNITS[index - 1].value;
+            .fontColor(StyleConstants.PRIMARY_COLOR)
+            .opacity(this.loading ? 0.5 : 1)
+            .onClick(() => {
+              if (!this.loading) {
+                this.saveItem();
               }
             });
         }
-        .layoutWeight(1);
-      }
-      .width('100%')
-      .justifyContent(FlexAlign.SpaceBetween)
-      .margin({ bottom: 16 });
-
-      // 存储位置
-      this.FormField('存储位置 *', '请输入存储位置', this.formData.location, (value: string) => {
-        this.formData.location = value;
-        this.errors.location = value.trim() ? '' : '请输入存储位置';
-      }, this.errors.location);
-
-      // 时间信息
-      Text('时间信息')
-        .fontSize(16)
-        .fontWeight(FontWeight.Medium)
-        .fontColor('#0F172B')
-        .alignSelf(ItemAlign.Start)
-        .margin({ top: 20, bottom: 16 });
-
-      // 购买日期
-      this.FormDate('购买日期', this.formData.purchaseDate, (date: string) => {
-        this.formData.purchaseDate = date;
-      });
-
-      // 到期日期
-      this.FormDate('到期日期', this.formData.expiryDate, (date: string) => {
-        this.formData.expiryDate = date;
-      }, true);
-
-      // 备注
-      Text('备注')
-        .fontSize(16)
-        .fontWeight(FontWeight.Medium)
-        .fontColor('#0F172B')
-        .alignSelf(ItemAlign.Start)
-        .margin({ top: 20, bottom: 16 });
-
-      TextArea({ placeholder: '请输入备注信息（可选）', text: this.formData.notes || '' })
-        .fontSize(14)
-        .fontColor('#374151')
-        .backgroundColor('#F3F4F6')
-        .borderRadius(12)
+        .width('100%')
         .padding(16)
-        .height(100)
-        .onChange((value: string) => {
-          this.formData.notes = value;
-        });
-    }
-    .width('100%')
-    .padding(20)
-    .backgroundColor(StyleConstants.BACKGROUND_CARD)
-    .borderRadius(28)
-    .margin({ bottom: 20 })
-    .border({ width: 1, color: '#F1F5F9' })
-    .shadow({ radius: 3, color: 'rgba(0, 0, 0, 0.05)', offsetX: 0, offsetY: 1 });
-  }
+        .backgroundColor(StyleConstants.BACKGROUND_CARD);
 
-  @Builder SaveButton() {
-    Column() {
-      // 错误提示
-      if (this.showSaveError) {
+        // 录入方式选择
         Row() {
-          Text('⚠️')
-            .fontSize(16)
-            .margin({ right: 8 });
+          Column() {
+            Icon({
+              icon: IconConstants.ICON_CAMERA,
+              iconSize: 'large',
+              color: this.addMode === 'physical' ? StyleConstants.PRIMARY_COLOR : StyleConstants.TEXT_SECONDARY
+            })
+            .margin({ bottom: 8 });
 
-          Text(this.errorMessage)
-            .fontSize(14)
-            .fontColor('#EF4444')
-            .fontWeight(FontWeight.Medium)
-            .layoutWeight(1);
+            Text('实物录入')
+              .fontSize(14)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.addMode === 'physical' ? StyleConstants.PRIMARY_COLOR : StyleConstants.TEXT_PRIMARY);
+
+            Text('拍照或上传照片')
+              .fontSize(12)
+              .fontColor(StyleConstants.TEXT_SECONDARY);
+          }
+          .width('48%')
+          .padding(16)
+          .backgroundColor(this.addMode === 'physical' ? StyleConstants.BACKGROUND_SELECTED : StyleConstants.BACKGROUND_HOVER)
+          .borderRadius(12)
+          .border({ width: this.addMode === 'physical' ? 2 : 1, color: this.addMode === 'physical' ? StyleConstants.PRIMARY_COLOR : StyleConstants.GRAY_200 })
+          .onClick(() => {
+            this.addMode = 'physical';
+          });
+
+          Blank();
+
+          Column() {
+            Icon({
+              icon: IconConstants.ICON_GALLERY,
+              iconSize: 'large',
+              color: this.addMode === 'order' ? StyleConstants.PRIMARY_COLOR : StyleConstants.TEXT_SECONDARY
+            })
+            .margin({ bottom: 8 });
+
+            Text('订单录入')
+              .fontSize(14)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.addMode === 'order' ? StyleConstants.PRIMARY_COLOR : StyleConstants.TEXT_PRIMARY);
+
+            Text('上传截图或导入订单')
+              .fontSize(12)
+              .fontColor(StyleConstants.TEXT_SECONDARY);
+          }
+          .width('48%')
+          .padding(16)
+          .backgroundColor(this.addMode === 'order' ? StyleConstants.BACKGROUND_SELECTED : StyleConstants.BACKGROUND_HOVER)
+          .borderRadius(12)
+          .border({ width: this.addMode === 'order' ? 2 : 1, color: this.addMode === 'order' ? StyleConstants.PRIMARY_COLOR : StyleConstants.GRAY_200 })
+          .onClick(() => {
+            this.addMode = 'order';
+          });
         }
         .width('100%')
-        .padding(16)
-        .backgroundColor('#FEE2E2')
-        .borderRadius(12)
-        .margin({ bottom: 16 });
-      }
+        .padding({ left: 16, right: 16, bottom: 16 })
+        .backgroundColor(StyleConstants.BACKGROUND_CARD);
 
-      Button(this.loading ? '保存中...' : '保存物品')
-        .fontSize(16)
-        .fontWeight(FontWeight.Medium)
-        .fontColor('#FFFFFF')
-        .backgroundColor('#155DFC')
-        .borderRadius(12)
-        .padding({ top: 16, bottom: 16 })
-        .width('100%')
-        .enabled(!this.loading)
-        .onClick(() => this.saveItem());
+        // 表单内容
+        Scroll() {
+          Column() {
+            // 实物录入模式
+            if (this.addMode === 'physical') {
+              this.PhysicalInputSection();
+            }
+            // 订单录入模式
+            else if (this.addMode === 'order') {
+              this.OrderInputSection();
+            }
+
+            // 只有在识别后才显示物品信息表单
+            if (this.hasRecognizedItem) {
+              // 基本信息（所有模式通用）
+              this.FormSection('基本信息');
+
+              // 物品名称
+              this.FormField('物品名称 *', '请输入物品名称', this.formData.name, (value: string) => {
+                this.formData.name = value;
+                this.errors.name = value.trim() ? '' : '请输入物品名称';
+              }, this.errors.name);
+
+              // 品牌
+              this.FormField('品牌', '请输入品牌（可选）', this.formData.brand, (value: string) => {
+                this.formData.brand = value;
+              });
+
+              // 分类选择
+              this.FormSelect('分类 *', this.formData.category, ITEM_CATEGORIES, (value: string) => {
+                this.formData.category = value;
+              });
+
+              // 数量和单位
+              Row() {
+                Column() {
+                  Text('数量 *')
+                    .fontSize(14)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(StyleConstants.GRAY_700)
+                    .alignSelf(ItemAlign.Start);
+
+                  Row() {
+                    Button('-')
+                      .fontSize(16)
+                      .fontColor(StyleConstants.TEXT_SECONDARY)
+                      .backgroundColor(StyleConstants.BACKGROUND_INPUT)
+                      .borderRadius(4)
+                      .width(32)
+                      .height(32)
+                      .onClick(() => {
+                        if (this.formData.quantity > 1) {
+                          this.formData.quantity--;
+                        }
+                      });
+
+                    TextInput({ placeholder: '1', text: this.formData.quantity.toString() })
+                      .fontSize(14)
+                      .textAlign(TextAlign.Center)
+                      .backgroundColor(StyleConstants.BACKGROUND_INPUT)
+                      .borderRadius(4)
+                      .width(60)
+                      .height(32)
+                      .type(InputType.Number)
+                      .onChange((value: string) => {
+                        const num = parseInt(value) || 1;
+                        this.formData.quantity = Math.max(1, num);
+                      });
+
+                    Button('+')
+                      .fontSize(16)
+                      .fontColor(StyleConstants.TEXT_SECONDARY)
+                      .backgroundColor(StyleConstants.BACKGROUND_INPUT)
+                      .borderRadius(4)
+                      .width(32)
+                      .height(32)
+                      .onClick(() => {
+                        this.formData.quantity++;
+                      });
+                  }
+                  .justifyContent(FlexAlign.Center);
+                }
+                .layoutWeight(1);
+
+                // 单位选择
+                Column() {
+                  Text('单位 *')
+                    .fontSize(14)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(StyleConstants.GRAY_700)
+                    .alignSelf(ItemAlign.Start);
+
+                  Select(this.createUnitOptions())
+                    .selected(0)
+                    .font({ size: 14 })
+                    .onSelect((index: number, value: string) => {
+                      if (index === 0) {
+                        this.formData.unit = this.formData.unit;
+                      } else {
+                        this.formData.unit = ITEM_UNITS[index - 1].value;
+                      }
+                    });
+                }
+                .layoutWeight(1);
+              }
+              .width('100%')
+              .justifyContent(FlexAlign.SpaceBetween)
+              .margin({ bottom: 16 });
+
+              // 存储位置
+              this.FormField('存储位置 *', '请输入存储位置', this.formData.location, (value: string) => {
+                this.formData.location = value;
+                this.errors.location = value.trim() ? '' : '请输入存储位置';
+              }, this.errors.location);
+
+              // 时间信息
+              this.FormSection('时间信息');
+
+              // 购买日期
+              this.FormDate('购买日期', this.formData.purchaseDate, (date: string) => {
+                this.formData.purchaseDate = date;
+              });
+
+              // 到期日期
+              this.FormDate('到期日期', this.formData.expiryDate, (date: string) => {
+                this.formData.expiryDate = date;
+              }, true);
+
+              // 备注
+              this.FormSection('备注');
+
+              TextArea({ placeholder: '请输入备注信息（可选）', text: this.formData.notes || '' })
+                .fontSize(14)
+                .fontColor(StyleConstants.GRAY_700)
+                .backgroundColor(StyleConstants.BACKGROUND_INPUT)
+                .borderRadius(8)
+                .padding(12)
+                .height(80)
+                .onChange((value: string) => {
+                  this.formData.notes = value;
+                });
+            } else {
+              // 未识别时显示提示信息
+              Column() {
+                Text('请先选择识别方式并识别物品')
+                  .fontSize(16)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(StyleConstants.TEXT_SECONDARY)
+                  .textAlign(TextAlign.Center)
+                  .margin({ top: 40, bottom: 20 });
+                
+                Text('选择"实物录入"拍照或上传照片，或选择"订单录入"上传订单截图')
+                  .fontSize(14)
+                  .fontColor(StyleConstants.TEXT_SECONDARY)
+                  .textAlign(TextAlign.Center)
+                  .padding({ left: 32, right: 32 });
+              }
+              .width('100%')
+              .height(200)
+              .justifyContent(FlexAlign.Center);
+            }
+          }
+          .width('100%')
+          .padding(16);
+        }
+        .layoutWeight(1);
+
+        // 底部保存按钮
+        if (this.hasRecognizedItem) {
+          Column() {
+            // 错误提示
+            if (this.showSaveError) {
+              Row() {
+                Icon({
+                  icon: IconConstants.ICON_ERROR,
+                  iconSize: 'small',
+                  color: StyleConstants.DANGER_COLOR
+                })
+                .margin({ right: 8 });
+
+                Text(this.errorMessage)
+                  .fontSize(14)
+                  .fontColor(StyleConstants.DANGER_COLOR)
+                  .fontWeight(FontWeight.Medium)
+                  .layoutWeight(1);
+              }
+              .width('100%')
+              .padding(12)
+              .backgroundColor('#FEE2E2')
+              .borderRadius(8)
+              .margin({ bottom: 12 });
+            }
+
+            Button(this.loading ? '保存中...' : '保存物品')
+              .fontSize(16)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(StyleConstants.TEXT_WHITE)
+              .backgroundColor(StyleConstants.PRIMARY_COLOR)
+              .borderRadius(StyleConstants.BORDER_RADIUS_MD)
+              .padding({ left: 24, right: 24, top: StyleConstants.SPACING_MD, bottom: StyleConstants.SPACING_MD })
+              .width('100%')
+              .enabled(!this.loading)
+              .onClick(() => {
+                this.saveItem();
+              });
+          }
+        }
+      }
+      .width('100%')
+      .padding(16)
+      .backgroundColor(StyleConstants.BACKGROUND_CARD)
+      .layoutWeight(1)
+      .backgroundColor(StyleConstants.BACKGROUND_SECONDARY);
+
+      // 底部Tab导航
+      TabBar();
     }
-    .margin({ bottom: 20 });
+    .width('100%')
+    .height('100%');
+  }
+
+  @Builder FormSection(title: string) {
+    Text(title)
+      .fontSize(16)
+      .fontWeight(FontWeight.Bold)
+      .fontColor(StyleConstants.TEXT_PRIMARY)
+      .margin({ top: 16, bottom: 12 });
   }
 
   @Builder FormField(
@@ -904,17 +531,16 @@ struct AddItem {
       Text(label)
         .fontSize(14)
         .fontWeight(FontWeight.Medium)
-        .fontColor('#374151')
-        .alignSelf(ItemAlign.Start)
-        .margin({ bottom: 8 });
+        .fontColor(StyleConstants.GRAY_700)
+        .alignSelf(ItemAlign.Start);
 
       TextInput({ placeholder: placeholder, text: value || '' })
         .fontSize(14)
-        .fontColor('#374151')
-        .backgroundColor('#F3F4F6')
+        .fontColor(StyleConstants.GRAY_700)
+        .backgroundColor(StyleConstants.BACKGROUND_INPUT)
         .borderRadius(8)
-        .padding({ left: 12, right: 12, top: 10, bottom: 10 })
-        .height(44)
+        .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+        .height(40)
         .onChange((value: string) => {
           onChange(value);
         });
@@ -922,7 +548,7 @@ struct AddItem {
       if (error) {
         Text(error)
           .fontSize(12)
-          .fontColor('#EF4444')
+          .fontColor(StyleConstants.DANGER_COLOR)
           .alignSelf(ItemAlign.Start)
           .margin({ top: 4 });
       }
@@ -941,9 +567,8 @@ struct AddItem {
       Text(label)
         .fontSize(14)
         .fontWeight(FontWeight.Medium)
-        .fontColor('#374151')
-        .alignSelf(ItemAlign.Start)
-        .margin({ bottom: 8 });
+        .fontColor(StyleConstants.GRAY_700)
+        .alignSelf(ItemAlign.Start);
 
       Select(this.createSelectOptions(options, currentValue))
         .selected(0)
@@ -966,17 +591,16 @@ struct AddItem {
       Text(label + (optional ? '' : ' *'))
         .fontSize(14)
         .fontWeight(FontWeight.Medium)
-        .fontColor('#374151')
-        .alignSelf(ItemAlign.Start)
-        .margin({ bottom: 8 });
+        .fontColor(StyleConstants.GRAY_700)
+        .alignSelf(ItemAlign.Start);
 
       TextInput({ placeholder: optional ? '请选择日期（可选）' : '请选择日期', text: value || '' })
         .fontSize(14)
-        .fontColor('#374151')
-        .backgroundColor('#F3F4F6')
+        .fontColor(StyleConstants.GRAY_700)
+        .backgroundColor(StyleConstants.BACKGROUND_INPUT)
         .borderRadius(8)
-        .padding({ left: 12, right: 12, top: 10, bottom: 10 })
-        .height(44)
+        .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+        .height(40)
         .type(InputType.Normal)
         .onChange((value: string) => {
           onChange(value);
@@ -986,333 +610,443 @@ struct AddItem {
     .margin({ bottom: 16 });
   }
 
-  private createUnitOptions(): SelectOption[] {
-    const options: SelectOption[] = [];
-    options.push({ value: this.formData.unit, label: this.formData.unit });
+  @Builder PhysicalInputSection() {
+    Column() {
+      // 实物录入方式选择
+      Text('实物录入方式')
+        .fontSize(16)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(StyleConstants.TEXT_PRIMARY)
+        .width('100%')
+        .margin({ bottom: 12 });
 
-    for (let i = 0; i < ITEM_UNITS.length; i++) {
-      const unit = ITEM_UNITS[i];
-      if (unit.value !== this.formData.unit) {
-        options.push({ value: unit.value, label: unit.label });
-      }
-    }
+      Row() {
+        Column() {
+          Icon({
+            icon: IconConstants.ICON_CAMERA,
+            iconSize: 'large',
+            color: this.physicalInputMode === 'camera' ? StyleConstants.PRIMARY_COLOR : StyleConstants.TEXT_SECONDARY
+          })
+          .margin({ bottom: 8 });
 
-    return options;
-  }
+          Text('拍照添加')
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.physicalInputMode === 'camera' ? StyleConstants.PRIMARY_COLOR : StyleConstants.TEXT_PRIMARY);
 
-  private createSelectOptions(options: Option[], currentValue: string): SelectOption[] {
-    const selectOptions: SelectOption[] = [];
-    const currentLabel = options.find(opt => opt.value === currentValue)?.label || currentValue;
-    selectOptions.push({ value: currentValue, label: currentLabel });
-
-    for (let i = 0; i < options.length; i++) {
-      const option = options[i];
-      if (option.value !== currentValue) {
-        selectOptions.push({ value: option.value, label: option.label });
-      }
-    }
-
-    return selectOptions;
-  }
-
-  private async openCamera() {
-    try {
-      console.log('启动相机拍照...');
-      const photoPicker = new picker.PhotoViewPicker();
-      const photoSelectOptions = new picker.PhotoSelectOptions();
-      photoSelectOptions.MIMEType = picker.PhotoViewMIMETypes.IMAGE_TYPE;
-      photoSelectOptions.maxSelectNumber = 1;
-
-      photoPicker.select(photoSelectOptions).then((photoSelectResult) => {
-        console.log('拍照结果:', photoSelectResult);
-        if (photoSelectResult.photoUris && photoSelectResult.photoUris.length > 0) {
-          console.log('拍照成功，图片URI:', photoSelectResult.photoUris[0]);
-          this.capturedImage = photoSelectResult.photoUris[0];
-          this.showImagePreview = true;
-          console.log('开始自动识别图片...');
-          this.recognizeImage();
-        } else {
-          console.log('拍照取消或失败');
-          this.showRecognitionError('拍照取消或失败');
+          Text('自动识别物品')
+            .fontSize(12)
+            .fontColor(StyleConstants.TEXT_SECONDARY);
         }
-      }).catch((error: BusinessError) => {
-        console.error('拍照失败:', error);
-        this.showRecognitionError('拍照失败，请重试');
-      });
+        .width('48%')
+        .padding(12)
+        .backgroundColor(this.physicalInputMode === 'camera' ? StyleConstants.BACKGROUND_SELECTED : StyleConstants.BACKGROUND_HOVER)
+        .borderRadius(8)
+        .border({ width: this.physicalInputMode === 'camera' ? 2 : 1, color: this.physicalInputMode === 'camera' ? StyleConstants.PRIMARY_COLOR : StyleConstants.GRAY_200 })
+        .onClick(() => {
+          this.physicalInputMode = 'camera';
+          this.openCamera();
+        });
 
-    } catch (error) {
-      console.error('相机启动失败:', error);
-      this.showRecognitionError('相机启动失败，尝试从相册选择');
-      this.openGallery();
-    }
-  }
+        Blank();
 
-  private async openGallery() {
-    try {
-      console.log('打开图库选择图片...');
-      const photoPicker = new picker.PhotoViewPicker();
-      const photoSelectOptions = new picker.PhotoSelectOptions();
-      photoSelectOptions.MIMEType = picker.PhotoViewMIMETypes.IMAGE_TYPE;
-      photoSelectOptions.maxSelectNumber = 1;
+        Column() {
+          Icon({
+            icon: IconConstants.ICON_GALLERY,
+            iconSize: 'large',
+            color: this.physicalInputMode === 'gallery' ? StyleConstants.PRIMARY_COLOR : StyleConstants.TEXT_SECONDARY
+          })
+          .margin({ bottom: 8 });
 
-      photoPicker.select(photoSelectOptions).then((photoSelectResult) => {
-        console.log('图片选择结果:', photoSelectResult);
-        if (photoSelectResult.photoUris && photoSelectResult.photoUris.length > 0) {
-          console.log('图片选择成功，图片URI:', photoSelectResult.photoUris[0]);
-          this.capturedImage = photoSelectResult.photoUris[0];
-          this.showImagePreview = true;
-          console.log('开始自动识别图片...');
-          this.recognizeImage();
-        } else {
-          console.log('图片选择取消或失败');
-          this.showRecognitionError('图片选择取消或失败');
+          Text('上传照片')
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.physicalInputMode === 'gallery' ? StyleConstants.PRIMARY_COLOR : StyleConstants.TEXT_PRIMARY);
+
+          Text('选择已有图片')
+            .fontSize(12)
+            .fontColor(StyleConstants.TEXT_SECONDARY);
         }
-      }).catch((error: BusinessError) => {
-        console.error('图库选择失败:', error);
-        this.showRecognitionError('图片选择失败，请重试');
-      });
+        .width('48%')
+        .padding(12)
+        .backgroundColor(this.physicalInputMode === 'gallery' ? StyleConstants.BACKGROUND_SELECTED : StyleConstants.BACKGROUND_HOVER)
+        .borderRadius(8)
+        .border({ width: this.physicalInputMode === 'gallery' ? 2 : 1, color: this.physicalInputMode === 'gallery' ? StyleConstants.PRIMARY_COLOR : StyleConstants.GRAY_200 })
+        .onClick(() => {
+          this.physicalInputMode = 'gallery';
+          this.openGallery();
+        });
 
-    } catch (error) {
-      console.error('图库启动失败:', error);
-      this.showRecognitionError('无法访问图库，请检查权限设置');
-    }
-  }
-
-  private async recognizeImage() {
-    if (!this.capturedImage) {
-      console.error('没有可识别的图片');
-      this.showRecognitionError('没有可识别的图片，请重新选择');
-      return;
-    }
-
-    console.log('=== 开始AI识别 ===');
-    console.log('图片URI:', this.capturedImage);
-    console.log('识别模式:', this.addMode);
-    
-    // 清除之前的错误信息和识别结果
-    this.errorMessage = '';
-    this.recognitionResult = null;
-    this.isRecognizing = true;
-
-    try {
-      // 检查认证服务
-      if (!this.authService) {
-        throw new Error('认证服务未初始化，请重新打开页面');
       }
+      .width('100%')
+      .margin({ bottom: 20 });
 
-      console.log('检查认证状态...');
+      // 图片预览和识别结果区域
+      if ((this.physicalInputMode === 'camera' && this.capturedImage) ||
+          (this.physicalInputMode === 'gallery' && this.uploadedImage)) {
+        Column() {
+          Text(this.physicalInputMode === 'camera' ? '拍照预览' : '上传预览')
+            .fontSize(16)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(StyleConstants.TEXT_PRIMARY)
+            .width('100%')
+            .margin({ bottom: 12 });
 
-      // 首先检查AuthStore的状态
-      if (this.authStore) {
-        const isAuthStoreAuthenticated = this.authStore.isAuthenticated();
-        console.log('AuthStore认证状态:', isAuthStoreAuthenticated);
+          Row() {
+            Image(this.physicalInputMode === 'camera' ? this.capturedImage : this.uploadedImage)
+              .width(80)
+              .height(80)
+              .borderRadius(8)
+              .objectFit(ImageFit.Cover);
 
-        if (!isAuthStoreAuthenticated) {
-          // 尝试恢复会话
-          console.log('AuthStore未认证，尝试恢复会话...');
-          try {
-            await this.authStore.restoreSession();
-            const restoredAuth = this.authStore.isAuthenticated();
-            console.log('会话恢复后认证状态:', restoredAuth);
-            if (!restoredAuth) {
-              throw new Error('用户未登录，请先登录后再使用AI识别功能');
+            Column() {
+              Text('识别结果')
+                .fontSize(14)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(StyleConstants.TEXT_PRIMARY)
+                .margin({ bottom: 8 });
+
+              if (this.recognitionResult) {
+                Text(`物品：${this.recognitionResult.name}`)
+                  .fontSize(12)
+                  .fontColor(StyleConstants.TEXT_SECONDARY)
+                  .margin({ bottom: 4 });
+
+                Text(`品牌：${this.recognitionResult.brand || '未识别'}`)
+                  .fontSize(12)
+                  .fontColor(StyleConstants.TEXT_SECONDARY)
+                  .margin({ bottom: 4 });
+
+                Text(`分类：${this.recognitionResult.category || '未识别'}`)
+                  .fontSize(12)
+                  .fontColor(StyleConstants.TEXT_SECONDARY);
+              } else if (this.isRecognizing) {
+                Row() {
+                  LoadingProgress()
+                    .width(16)
+                    .height(16);
+
+                  Text('正在识别中...')
+                    .fontSize(12)
+                    .fontColor(StyleConstants.TEXT_SECONDARY)
+                    .margin({ left: 8 });
+                }
+              } else if (this.authError) {
+                Text('请先登录后再使用AI识别')
+                  .fontSize(12)
+                  .fontColor(StyleConstants.DANGER_COLOR);
+              } else {
+                Text('等待识别...')
+                  .fontSize(12)
+                  .fontColor(StyleConstants.TEXT_SECONDARY);
+              }
             }
-          } catch (restoreError) {
-            console.error('会话恢复失败:', restoreError);
-            throw new Error('用户未登录，请先登录后再使用AI识别功能');
+            .layoutWeight(1)
+            .alignItems(HorizontalAlign.Start)
+            .margin({ left: 12 });
+
+            Button(this.physicalInputMode === 'camera' ? '重拍' : '重选')
+              .fontSize(12)
+              .backgroundColor(StyleConstants.BACKGROUND_INPUT)
+              .fontColor(StyleConstants.GRAY_700)
+              .onClick(() => {
+                if (this.physicalInputMode === 'camera') {
+                  this.openCamera();
+                } else {
+                  this.openGallery();
+                }
+              });
           }
+          .width('100%')
+          .padding(16)
+          .backgroundColor(StyleConstants.BACKGROUND_HOVER)
+          .borderRadius(12);
         }
+        .width('100%')
+        .margin({ bottom: 20 });
       }
-
-      // 获取Token
-      const token = await this.authService.getToken();
-      if (!token) {
-        console.error('Token为空');
-        throw new Error('请先登录后再使用AI识别功能');
-      }
-      console.log('获取到token: 成功');
-      console.log('Token前10位:', token.substring(0, 10) + '...');
-
-      // 验证Token有效性
-      console.log('验证Token有效性...');
-      try {
-        const isValid = await this.authService.isAuthenticated();
-        if (!isValid) {
-          console.log('Token已失效，需要重新登录');
-          throw new Error('登录已过期，请重新登录后再试');
-        }
-        console.log('Token验证通过');
-      } catch (authError) {
-        console.error('Token验证失败:', authError);
-        throw new Error('认证失败，请重新登录后再试');
-      }
-
-      // 使用修复后的AI识别服务
-      const aiService = FixedAIRecognitionService.getInstance();
-      const uiContext = getContext(this) as common.UIAbilityContext;
-
-      // 根据模式选择识别类型
-      let recognitionType: 'order' | 'multi-order' | 'item' | 'physical';
-      if (this.addMode === 'order-single') {
-        recognitionType = 'order';
-      } else if (this.addMode === 'order-multi') {
-        recognitionType = 'multi-order';
-      } else {
-        recognitionType = 'item';
-      }
-
-      console.log(`开始${recognitionType}识别...`);
-
-      // 执行识别
-      const result = await aiService.recognizeImage(
-        this.capturedImage,
-        recognitionType,
-        uiContext,
-        (progress) => {
-          console.log(`识别进度: ${progress.percentage}%`);
-        }
-      );
-
-      console.log('识别响应:', JSON.stringify(result).substring(0, 500));
-
-      if (result.success && result.data) {
-        const responseData = result.data as AIRecognitionResultData;
-
-        if (recognitionType === 'order') {
-          // 单商品订单识别
-          if (responseData.items && responseData.items.length > 0) {
-            const recognizedItem = responseData.items[0] as AIOrderItem;
-            console.log('识别到的物品:', recognizedItem);
-
-            // 使用智能数据处理
-            const processedData = SmartDataProcessor.processItemData(recognizedItem);
-            console.log('处理后的数据:', JSON.stringify(processedData));
-
-            this.recognitionResult = {
-              name: processedData.name,
-              brand: processedData.brand,
-              category: processedData.category,
-              quantity: processedData.quantity,
-              unit: processedData.unit
-            };
-
-            // 自动填充表单
-            this.formData.name = processedData.name;
-            this.formData.brand = processedData.brand || '';
-            this.formData.category = processedData.category;
-            this.formData.quantity = processedData.quantity;
-            this.formData.unit = processedData.unit;
-            this.formData.location = processedData.location;
-            this.formData.purchaseDate = processedData.purchaseDate;
-            this.formData.expiryDate = processedData.expiryDate || '';
-
-            console.log(`单商品订单识别成功: ${processedData.name}`);
-            console.log('表单已自动填充');
-          } else {
-            throw new Error('未能从订单中识别出物品信息');
-          }
-        } else if (recognitionType === 'multi-order') {
-          // 多商品订单识别
-          if (responseData.items && responseData.items.length > 0) {
-            this.recognizedItems = responseData.items as (AIItem | AIOrderItem)[];
-            console.log(`识别到 ${this.recognizedItems.length} 个商品`);
-
-            // 处理所有商品数据
-            this.processedItems = SmartDataProcessor.processMultiItemData(this.recognizedItems);
-            console.log('处理后的商品数据:', JSON.stringify(this.processedItems));
-
-            // 显示多商品选择器
-            this.showMultiItemSelector = true;
-            console.log('显示多商品选择器');
-          } else {
-            throw new Error('未能从订单中识别出商品信息');
-          }
-        } else {
-          // 物品识别
-          if (responseData.items && responseData.items.length > 0) {
-            const recognizedItem = responseData.items[0] as AIItem;
-            console.log('识别到的物品:', recognizedItem);
-
-            this.recognitionResult = {
-              name: recognizedItem.name,
-              brand: recognizedItem.brand,
-              category: recognizedItem.category,
-              quantity: recognizedItem.quantity,
-              unit: recognizedItem.unit
-            };
-
-            // 自动填充表单
-            this.formData.name = recognizedItem.name;
-            this.formData.brand = recognizedItem.brand || '';
-            this.formData.category = recognizedItem.category || '';
-            if (recognizedItem.quantity) {
-              this.formData.quantity = recognizedItem.quantity;
-            }
-            if (recognizedItem.unit) {
-              this.formData.unit = recognizedItem.unit;
-            }
-
-            console.log(`物品识别成功: ${recognizedItem.name}`);
-            console.log('表单已自动填充');
-          } else {
-            throw new Error('未能识别出物品信息');
-          }
-        }
-      } else {
-        throw new Error(result.error || '识别失败');
-      }
-    } catch (error) {
-      console.error('图片识别失败:', error);
-      this.showRecognitionError(error.message);
-    } finally {
-      this.isRecognizing = false;
     }
+    .width('100%')
+    .margin({ bottom: 20 });
   }
 
-  private showRecognitionError(message: string) {
-    console.error('识别错误:', message);
-    this.errorMessage = message;
-    this.isRecognizing = false;
-    this.recognitionResult = null;
-    
-    // 显示错误提示3秒后自动清除
-    setTimeout(() => {
-      if (this.errorMessage === message) {
-        this.errorMessage = '';
+  @Builder OrderInputSection() {
+    Column() {
+      // 订单录入方式选择
+      Text('订单录入方式')
+        .fontSize(16)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(StyleConstants.TEXT_PRIMARY)
+        .width('100%')
+        .margin({ bottom: 12 });
+
+      Row() {
+        Column() {
+          Icon({
+            icon: IconConstants.ICON_GALLERY,
+            iconSize: 'large',
+            color: this.orderInputMode === 'screenshot' ? StyleConstants.PRIMARY_COLOR : StyleConstants.TEXT_SECONDARY
+          })
+          .margin({ bottom: 8 });
+
+          Text('上传截图')
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.orderInputMode === 'screenshot' ? StyleConstants.PRIMARY_COLOR : StyleConstants.TEXT_PRIMARY);
+
+          Text('自动识别订单')
+            .fontSize(12)
+            .fontColor(StyleConstants.TEXT_SECONDARY);
+        }
+        .width('48%')
+        .padding(16)
+        .backgroundColor(this.orderInputMode === 'screenshot' ? StyleConstants.BACKGROUND_SELECTED : StyleConstants.BACKGROUND_HOVER)
+        .borderRadius(12)
+        .border({ width: this.orderInputMode === 'screenshot' ? 2 : 1, color: this.orderInputMode === 'screenshot' ? StyleConstants.PRIMARY_COLOR : StyleConstants.GRAY_200 })
+        .onClick(() => {
+          this.orderInputMode = 'screenshot';
+          this.uploadOrderScreenshot();
+        });
+
+        Blank();
+
+        Column() {
+          Icon({
+            icon: IconConstants.IMPORT_ICON,
+            iconSize: 'large',
+            color: this.orderInputMode === 'import' ? StyleConstants.PRIMARY_COLOR : StyleConstants.TEXT_SECONDARY
+          })
+          .margin({ bottom: 8 });
+
+          Text('订单导入')
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.orderInputMode === 'import' ? StyleConstants.PRIMARY_COLOR : StyleConstants.TEXT_PRIMARY);
+
+          Text('导入订单文件')
+            .fontSize(12)
+            .fontColor(StyleConstants.TEXT_SECONDARY);
+        }
+        .width('48%')
+        .padding(16)
+        .backgroundColor(this.orderInputMode === 'import' ? StyleConstants.BACKGROUND_SELECTED : StyleConstants.BACKGROUND_HOVER)
+        .borderRadius(12)
+        .border({ width: this.orderInputMode === 'import' ? 2 : 1, color: this.orderInputMode === 'import' ? StyleConstants.PRIMARY_COLOR : StyleConstants.GRAY_200 })
+        .onClick(() => {
+          this.orderInputMode = 'import';
+          this.importOrderFile();
+        });
       }
-    }, 5000);
-  }
+      .width('100%')
+      .margin({ bottom: 20 });
 
-  private showFormSection(): boolean {
-    // 只有在以下情况下显示表单区域：
-    // 1. 有识别结果
-    // 2. 用户选择了手动输入模式
-    // 3. 有上传的图片（正在识别或识别完成）
-    return !!this.recognitionResult ||
-           this.addMode === 'manual' ||
-           (this.showImagePreview && !!this.capturedImage);
-  }
+      // 订单截图预览区域
+      if (this.orderInputMode === 'screenshot' && this.orderScreenshot) {
+        Column() {
+          Text('订单截图预览')
+            .fontSize(16)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(StyleConstants.TEXT_PRIMARY)
+            .width('100%')
+            .margin({ bottom: 12 });
 
-  private showOrderImportDialog() {
-    // 这里可以添加订单导入的对话框逻辑
-    console.log('订单导入功能待实现');
-    this.errorMessage = '订单导入功能正在开发中';
-    setTimeout(() => {
-      this.errorMessage = '';
-    }, 3000);
+          Row() {
+            Image(this.orderScreenshot)
+              .width(80)
+              .height(80)
+              .borderRadius(8)
+              .objectFit(ImageFit.Cover);
+
+            Column() {
+              Text('订单解析结果')
+                .fontSize(14)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(StyleConstants.TEXT_PRIMARY)
+                .margin({ bottom: 8 });
+
+              if (this.isParsingOrder) {
+                Row() {
+                  LoadingProgress()
+                    .width(16)
+                    .height(16);
+
+                  Text('订单解析中...')
+                    .fontSize(12)
+                    .fontColor(StyleConstants.TEXT_SECONDARY)
+                    .margin({ left: 8 });
+                }
+              } else if (this.authError) {
+                Text('请先登录后再使用AI识别')
+                  .fontSize(12)
+                  .fontColor(StyleConstants.DANGER_COLOR);
+              } else if (this.orderData) {
+                Text(`订单号：${this.orderData.orderNumber || '未识别'}`)
+                  .fontSize(12)
+                  .fontColor(StyleConstants.TEXT_SECONDARY)
+                  .margin({ bottom: 4 });
+
+                Text(`商品数量：${this.orderData.items?.length || 0}`)
+                  .fontSize(12)
+                  .fontColor(StyleConstants.TEXT_SECONDARY)
+                  .margin({ bottom: 4 });
+
+                Text(`总金额：¥${this.orderData.totalPrice || '未识别'}`)
+                  .fontSize(12)
+                  .fontColor(StyleConstants.TEXT_SECONDARY);
+              } else {
+                Text('等待解析...')
+                  .fontSize(12)
+                  .fontColor(StyleConstants.TEXT_SECONDARY);
+              }
+            }
+            .layoutWeight(1)
+            .alignItems(HorizontalAlign.Start)
+            .margin({ left: 12 });
+
+            Button('重传')
+              .fontSize(12)
+              .backgroundColor(StyleConstants.BACKGROUND_INPUT)
+              .fontColor(StyleConstants.GRAY_700)
+              .onClick(() => {
+                this.uploadOrderScreenshot();
+              });
+          }
+          .width('100%')
+          .padding(16)
+          .backgroundColor(StyleConstants.BACKGROUND_HOVER)
+          .borderRadius(12);
+        }
+        .width('100%')
+        .margin({ bottom: 20 });
+      }
+
+      // 订单导入信息显示
+      if (this.orderInputMode === 'import' && this.orderData) {
+        Column() {
+          Text('订单导入结果')
+            .fontSize(16)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(StyleConstants.TEXT_PRIMARY)
+            .width('100%')
+            .margin({ bottom: 12 });
+
+          Column() {
+            Text(`订单号：${this.orderData.orderNumber || '未知'}`)
+              .fontSize(14)
+              .fontColor(StyleConstants.TEXT_PRIMARY)
+              .margin({ bottom: 8 });
+
+            Text(`商品数量：${this.orderData.items?.length || 0} 件`)
+              .fontSize(14)
+              .fontColor(StyleConstants.TEXT_PRIMARY)
+              .margin({ bottom: 8 });
+
+            Text(`总金额：¥${this.orderData.totalPrice || '0.00'}`)
+              .fontSize(14)
+              .fontColor(StyleConstants.TEXT_PRIMARY)
+              .margin({ bottom: 8 });
+
+            Text(`下单日期：${this.orderData.orderDate || '未知'}`)
+              .fontSize(14)
+              .fontColor(StyleConstants.TEXT_PRIMARY);
+
+            Button('重新导入')
+              .fontSize(12)
+              .backgroundColor(StyleConstants.BACKGROUND_INPUT)
+              .fontColor(StyleConstants.GRAY_700)
+              .margin({ top: 12 })
+              .onClick(() => {
+                this.importOrderFile();
+              });
+          }
+          .width('100%')
+          .padding(16)
+          .backgroundColor(StyleConstants.BACKGROUND_HOVER)
+          .borderRadius(12);
+        }
+        .width('100%')
+        .margin({ bottom: 20 });
+      }
+
+      // 解析的商品列表
+      if (this.parsedOrderItems.length > 0) {
+        Column() {
+          Text('解析的商品列表')
+            .fontSize(16)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(StyleConstants.TEXT_PRIMARY)
+            .width('100%')
+            .margin({ bottom: 12 });
+
+          Column() {
+            ForEach(this.parsedOrderItems, (item: OrderItem, index: number) => {
+              Row() {
+                Column() {
+                  Text(`${index + 1}. ${item.name}`)
+                    .fontSize(14)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(StyleConstants.TEXT_PRIMARY)
+                    .margin({ bottom: 4 });
+
+                  if (item.brand) {
+                    Text(`品牌：${item.brand}`)
+                      .fontSize(12)
+                      .fontColor(StyleConstants.TEXT_SECONDARY);
+                  }
+                }
+                .layoutWeight(1)
+                .alignItems(HorizontalAlign.Start);
+
+                Column() {
+                  Text(`${item.quantity}${item.unit}`)
+                    .fontSize(14)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(StyleConstants.TEXT_PRIMARY)
+                    .margin({ bottom: 4 });
+
+                  if (item.price) {
+                    Text(`¥${item.price}`)
+                      .fontSize(12)
+                      .fontColor(StyleConstants.TEXT_SECONDARY);
+                  }
+                }
+                .alignItems(HorizontalAlign.End);
+              }
+              .width('100%')
+              .padding(12)
+              .backgroundColor(StyleConstants.BACKGROUND_HOVER)
+              .borderRadius(8)
+              .margin({ bottom: 8 })
+              .onClick(() => {
+                // 点击商品项，填充表单
+                this.fillFormFromOrderItem(item);
+              });
+            });
+          }
+          .width('100%')
+          .padding(16)
+          .backgroundColor(StyleConstants.BACKGROUND_HOVER)
+          .borderRadius(12);
+        }
+        .width('100%')
+        .margin({ bottom: 20 });
+      }
+    }
+    .width('100%')
+    .margin({ bottom: 20 });
   }
 
   private validateForm(): boolean {
     const errors: AddItemErrors = {};
-
+    
     if (!this.formData.name.trim()) {
       errors.name = '请输入物品名称';
     }
-
+    
     if (!this.formData.location.trim()) {
       errors.location = '请输入存储位置';
     }
-
+    
     this.errors = errors;
     return Object.keys(errors).length === 0;
   }
@@ -1334,7 +1068,8 @@ struct AddItem {
       this.errorMessage = error.message || '保存物品失败，请稍后重试';
       this.showSaveError = true;
 
-      setTimeout((): void => {
+      // 3秒后自动隐藏错误提示
+      setTimeout(() => {
         this.showSaveError = false;
       }, 3000);
     } finally {
@@ -1342,52 +1077,407 @@ struct AddItem {
     }
   }
 
-  /**
-   * 保存处理后的单个商品数据
-   */
-  private async saveProcessedItem(itemData: ProcessedItemData) {
+  private createUnitOptions(): SelectOption[] {
+    const options: SelectOption[] = [];
+
+    // 添加当前选项
+    options.push({ value: this.formData.unit, selected: true });
+
+    // 添加其他选项
+    for (let i = 0; i < ITEM_UNITS.length; i++) {
+      const unit = ITEM_UNITS[i];
+      if (unit.value !== this.formData.unit) {
+        options.push({ value: unit.label, selected: false });
+      }
+    }
+
+    return options;
+  }
+
+  private createSelectOptions(options: Option[], currentValue: string): SelectOption[] {
+    const selectOptions: SelectOption[] = [];
+
+    // 添加当前选项
+    const currentLabel = options.find(opt => opt.value === currentValue)?.label || currentValue;
+    selectOptions.push({ value: currentLabel, selected: true });
+
+    // 添加其他选项
+    for (let i = 0; i < options.length; i++) {
+      const option = options[i];
+      if (option.value !== currentValue) {
+        selectOptions.push({ value: option.label, selected: false });
+      }
+    }
+
+    return selectOptions;
+  }
+
+  private async openCamera() {
     try {
-      console.log('保存处理后的商品数据:', JSON.stringify(itemData));
-
-      // 转换为表单数据格式
-      const formData: AddItemFormData = {
-        name: itemData.name,
-        category: itemData.category,
-        quantity: itemData.quantity,
-        unit: itemData.unit,
-        location: itemData.location,
-        brand: itemData.brand || '',
-        purchaseDate: itemData.purchaseDate,
-        expiryDate: itemData.expiryDate || '',
-        notes: itemData.notes || ''
-      };
-
-      await itemStore.addItem(formData);
-      console.log('商品保存成功');
+      // 获取相机管理器
+      const cameraManager = camera.getCameraManager(this.context);
+      const cameras = cameraManager.getSupportedCameras();
+      
+      if (cameras.length === 0) {
+        throw new Error('未找到可用的相机设备');
+      }
+      
+      // 使用第一个相机
+      const cameraDevice = cameras[0];
+      
+      // 创建拍照选项
+      const photoPicker = new picker.PhotoViewPicker();
+      const photoSelectOptions = new picker.PhotoSelectOptions();
+      photoSelectOptions.MIMEType = picker.PhotoViewMIMETypes.IMAGE_TYPE;
+      photoSelectOptions.maxSelectNumber = 1;
+      
+      // 启动相机拍照
+      photoPicker.select(photoSelectOptions).then((photoSelectResult) => {
+        if (photoSelectResult.photoUris && photoSelectResult.photoUris.length > 0) {
+          this.capturedImage = photoSelectResult.photoUris[0];
+          this.uploadedImage = this.capturedImage; // 同时设置上传图片
+          this.recognizeImage();
+        }
+      }).catch((error: BusinessError) => {
+        console.error('拍照失败:', error);
+        this.showRecognitionError('拍照失败，请重试');
+      });
+      
     } catch (error) {
-      console.error('保存处理后商品失败:', error);
-      throw new Error(error.message || '保存失败');
+      console.error('相机启动失败:', error);
+      // 如果相机启动失败，使用图库选择作为备选方案
+      this.openGallery();
     }
   }
 
-  /**
-   * 批量保存多个商品
-   */
-  private async saveMultipleItems(itemsData: ProcessedItemData[]) {
+  private async recognizeImage() {
+    const imageToRecognize = this.physicalInputMode === 'camera' ? this.capturedImage : this.uploadedImage;
+    if (!imageToRecognize) {
+      console.error('没有可识别的图片');
+      return;
+    }
+
+    this.isRecognizing = true;
+    this.authError = false;
+
     try {
-      console.log(`开始批量保存 ${itemsData.length} 个商品`);
-
-      for (let i = 0; i < itemsData.length; i++) {
-        const itemData = itemsData[i];
-        console.log(`保存第 ${i + 1} 个商品:`, itemData.name);
-
-        await this.saveProcessedItem(itemData);
+      // 首先处理图片，确保图片可以读取
+      const processedImage = await this.processImageForRecognition(imageToRecognize);
+      if (!processedImage) {
+        throw new Error('图片处理失败');
       }
 
-      console.log('所有商品保存成功');
+      // 检查用户是否已登录
+      const token = this.authService ? await this.authService.getToken() : null;
+      if (!token) {
+        this.authError = true;
+        throw new Error('请先登录后再使用AI识别功能');
+      }
+
+      // 检查AI服务状态
+      const status = await enhancedAIRecognitionService.checkAIStatus(token);
+      if (!status.data.aiService.available) {
+        throw new Error('AI服务暂时不可用，请稍后再试');
+      }
+
+      // 进行物品识别
+      const response = await enhancedAIRecognitionService.recognizeItem(processedImage, token);
+
+      if (response.data.items && response.data.items.length > 0) {
+        const recognizedItem = response.data.items[0]; // 取置信度最高的结果
+
+        this.recognitionResult = {
+          name: recognizedItem.name,
+          brand: recognizedItem.brand,
+          category: recognizedItem.category
+        };
+
+        // 自动填充表单
+        this.formData.name = this.recognitionResult.name;
+        this.formData.brand = this.recognitionResult.brand || '';
+        this.formData.category = this.recognitionResult.category || '';
+
+        // 如果有数量信息，也自动填充
+        if (recognizedItem.quantity) {
+          this.formData.quantity = recognizedItem.quantity;
+        }
+
+        // 如果有单位信息，也自动填充
+        if (recognizedItem.unit) {
+          this.formData.unit = recognizedItem.unit;
+        }
+
+        // 标记为已识别，显示表单
+        this.hasRecognizedItem = true;
+
+        console.log(`识别成功: ${recognizedItem.name} (置信度: ${recognizedItem.confidence})`);
+      } else {
+        throw new Error('未能识别出物品信息');
+      }
     } catch (error) {
-      console.error('批量保存失败:', error);
-      throw new Error(error.message || '批量保存失败');
+      console.error('图片识别失败:', error);
+      // 显示友好的错误提示
+      this.showRecognitionError(error.message);
+    } finally {
+      this.isRecognizing = false;
     }
+  }
+
+  // 图片处理方法，为AI识别准备图片
+  private async processImageForRecognition(imageUri: string): Promise<string> {
+    try {
+      // 如果是URI格式，直接返回
+      if (imageUri.startsWith('http://') || imageUri.startsWith('https://')) {
+        return imageUri;
+      }
+
+      // 如果是文件URI，暂时直接返回URI，避免文件系统API问题
+      if (imageUri.startsWith('file://')) {
+        return imageUri;
+      }
+
+      // 如果已经是Base64格式，直接返回
+      if (imageUri.startsWith('data:image/')) {
+        return imageUri;
+      }
+
+      // 默认返回原URI
+      return imageUri;
+    } catch (error) {
+      console.error('图片处理失败:', error);
+      return imageUri;
+    }
+  }
+
+  // ArrayBuffer转Base64
+  private async arrayBufferToBase64(buffer: ArrayBuffer): Promise<string> {
+    return new Promise((resolve, reject) => {
+      try {
+        const bytes = new Uint8Array(buffer);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        // 使用OpenHarmony的Base64编码
+        const base64 = this.base64Encode(binary);
+        resolve(base64);
+      } catch (error) {
+        reject(error);
+      }
+    });
+  }
+
+  // Base64编码函数（替换缺失的btoa）
+  private base64Encode(str: string): string {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+    let result = '';
+    let i = 0;
+
+    while (i < str.length) {
+      const a = str.charCodeAt(i++);
+      const b = i < str.length ? str.charCodeAt(i++) : 0;
+      const c = i < str.length ? str.charCodeAt(i++) : 0;
+
+      const bitmap = (a << 16) | (b << 8) | c;
+
+      result += chars.charAt((bitmap >> 18) & 63);
+      result += chars.charAt((bitmap >> 12) & 63);
+      result += i - 2 < str.length ? chars.charAt((bitmap >> 6) & 63) : '=';
+      result += i - 1 < str.length ? chars.charAt(bitmap & 63) : '=';
+    }
+
+    return result;
+  }
+
+  // 新增的实物录入相关方法
+  private async openGallery() {
+    try {
+      const photoPicker = new picker.PhotoViewPicker();
+      const photoSelectOptions = new picker.PhotoSelectOptions();
+      photoSelectOptions.MIMEType = picker.PhotoViewMIMETypes.IMAGE_TYPE;
+      photoSelectOptions.maxSelectNumber = 1;
+      
+      // 启动图库选择
+      photoPicker.select(photoSelectOptions).then((photoSelectResult) => {
+        if (photoSelectResult.photoUris && photoSelectResult.photoUris.length > 0) {
+          this.uploadedImage = photoSelectResult.photoUris[0];
+          this.recognizeImage();
+        }
+      }).catch((error: BusinessError) => {
+        console.error('图库选择失败:', error);
+        this.showRecognitionError('图片选择失败，请重试');
+      });
+      
+    } catch (error) {
+      console.error('图库启动失败:', error);
+      this.showRecognitionError('无法访问图库，请检查权限设置');
+    }
+  }
+
+  // 显示识别错误提示
+  private showRecognitionError(message: string) {
+    console.error('识别错误:', message);
+    this.errorMessage = message;
+  }
+
+  // 新增的订单录入相关方法
+  private async uploadOrderScreenshot() {
+    try {
+      const photoPicker = new picker.PhotoViewPicker();
+      const photoSelectOptions = new picker.PhotoSelectOptions();
+      photoSelectOptions.MIMEType = picker.PhotoViewMIMETypes.IMAGE_TYPE;
+      photoSelectOptions.maxSelectNumber = 1;
+      
+      // 启动图库选择订单截图
+      photoPicker.select(photoSelectOptions).then((photoSelectResult) => {
+        if (photoSelectResult.photoUris && photoSelectResult.photoUris.length > 0) {
+          this.orderScreenshot = photoSelectResult.photoUris[0];
+          this.parseOrderScreenshot();
+        }
+      }).catch((error: BusinessError) => {
+        console.error('订单截图选择失败:', error);
+        this.showRecognitionError('截图选择失败，请重试');
+      });
+      
+    } catch (error) {
+      console.error('订单截图上传失败:', error);
+      this.showRecognitionError('无法访问图库，请检查权限设置');
+    }
+  }
+
+  private async parseOrderScreenshot() {
+    if (!this.orderScreenshot) {
+      console.error('没有可解析的订单截图');
+      return;
+    }
+
+    this.isParsingOrder = true;
+    this.authError = false;
+
+    try {
+      // 首先处理图片，确保图片可以读取
+      const processedImage = await this.processImageForRecognition(this.orderScreenshot);
+      if (!processedImage) {
+        throw new Error('订单截图处理失败');
+      }
+
+      // 检查用户是否已登录
+      const token = this.authService ? await this.authService.getToken() : null;
+      if (!token) {
+        this.authError = true;
+        throw new Error('请先登录后再使用AI识别功能');
+      }
+
+      // 检查AI服务状态
+      const status = await enhancedAIRecognitionService.checkAIStatus(token);
+      if (!status.data.aiService.available) {
+        throw new Error('AI服务暂时不可用，请稍后再试');
+      }
+
+      // 进行订单识别
+      const response = await enhancedAIRecognitionService.recognizeOrder(processedImage, token);
+
+      if (response.data.items && response.data.items.length > 0) {
+        const orderItems: OrderItem[] = response.data.items.map(item => {
+          const orderItem: OrderItem = {
+            name: item.name,
+            brand: item.brand,
+            category: item.category,
+            quantity: item.quantity,
+            unit: item.unit,
+            price: item.price
+          };
+          return orderItem;
+        });
+
+        this.parsedOrderItems = orderItems;
+
+        // 更新订单数据
+        this.orderData = {
+          orderNumber: this.orderData?.orderNumber,
+          totalPrice: this.calculateTotalPrice(orderItems),
+          orderDate: new Date().toISOString().split('T')[0],
+          items: orderItems
+        };
+
+        // 标记为已识别，显示表单
+        this.hasRecognizedItem = true;
+
+        console.log(`订单解析成功，共识别出 ${orderItems.length} 个商品`);
+      } else {
+        throw new Error('未能识别出订单信息');
+      }
+    } catch (error) {
+      console.error('订单解析失败:', error);
+      this.showRecognitionError(error.message);
+    } finally {
+      this.isParsingOrder = false;
+    }
+  }
+
+  // 计算订单总价
+  private calculateTotalPrice(items: OrderItem[]): number {
+    return items.reduce((total, item) => {
+      const price = item.price || 0;
+      const quantity = item.quantity || 0;
+      return total + (price * quantity);
+    }, 0);
+  }
+
+  private importOrderFile() {
+    // 模拟导入订单文件
+    setTimeout(() => {
+      this.orderData = {
+        orderNumber: 'TB2024010001',
+        totalPrice: 299.00,
+        orderDate: new Date().toISOString().split('T')[0],
+        items: [
+          {
+            name: '有机蔬菜组合',
+            brand: '农家乐',
+            category: 'food',
+            quantity: 5,
+            unit: '斤',
+            price: 45.00
+          },
+          {
+            name: '新鲜水果',
+            brand: '果园直供',
+            category: 'food',
+            quantity: 10,
+            unit: '斤',
+            price: 68.00
+          },
+          {
+            name: '土鸡蛋',
+            brand: '散养土鸡',
+            category: 'food',
+            quantity: 30,
+            unit: '个',
+            price: 39.00
+          }
+        ]
+      };
+      this.parsedOrderItems = this.orderData.items || [];
+      
+      // 标记为已识别，显示表单
+      this.hasRecognizedItem = true;
+    }, 1000);
+  }
+
+  private fillFormFromOrderItem(item: OrderItem) {
+    // 从订单项填充表单
+    this.formData.name = item.name;
+    this.formData.brand = item.brand || '';
+    this.formData.category = item.category || ITEM_CATEGORIES[0].value;
+    this.formData.quantity = item.quantity;
+    this.formData.unit = item.unit;
+
+    // 标记为已识别，显示表单
+    this.hasRecognizedItem = true;
+
+    // 切换到实物录入模式，便于用户补充其他信息
+    this.addMode = 'physical';
+    this.physicalInputMode = 'camera';
   }
 }
