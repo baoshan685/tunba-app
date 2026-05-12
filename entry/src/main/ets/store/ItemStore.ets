@@ -1,5 +1,5 @@
 import { Item, ItemStatus, ItemFilter, UsageRecord } from '../models/ItemModel';
-import { itemsAPI } from '../services/ApiService';
+import { itemsAPI, usageRecordAPI, UsageRecordCreateRequest } from '../services/ApiService';
 import { TimeConstants, ReminderDefaults } from '../utils/Constants';
 import { formatDate, getDaysRemaining } from '../utils/DateUtils';
 import { Log } from '../utils/Logger';
@@ -24,12 +24,15 @@ const calculateItemStatus = (item: Record<string, Object>): ItemStatus => {
       case 'expired':
         return ItemStatus.EXPIRED;
       case 'expiring':
+      case 'expiring_soon':
         return ItemStatus.EXPIRING;
       case 'normal':
         return ItemStatus.NORMAL;
       case 'used':
+      case 'used_up':
         return ItemStatus.USED;
       default:
+        console.warn('ItemStore: 未知的状态值:', status);
         break;
     }
   }
@@ -308,39 +311,28 @@ export class ItemStore {
       };
       eventBus.emit(AppEvents.ITEMS_LOADED, dataLoadEvent);
     } catch (error) {
-      console.error('获取物品数据失败:', error);
+      console.error('ItemStore: 获取物品数据失败:', error);
+      console.error('ItemStore: 错误消息:', error.message);
 
-      // 根据错误类型设置更详细的错误信息
-      if (error.message.includes('认证失败') || error.message.includes('401') || error.message.includes('未授权')) {
-        this.error = '认证失败，请重新登录';
-      } else if (error.message.includes('网络连接失败') || error.message.includes('网络')) {
-        this.error = '网络连接失败，请检查网络设置';
-      } else if (error.message.includes('超时')) {
-        this.error = '请求超时，请稍后重试';
-      } else if (error.message.includes('资源不存在') || error.message.includes('404')) {
-        this.error = 'API端点不存在';
-      } else if (error.message.includes('服务器内部错误') || error.message.includes('500')) {
-        console.warn('ItemStore: 服务器返回500错误，尝试使用模拟数据用于测试');
-        this.error = '服务器暂时不可用，正在使用演示数据';
+      // 对于所有错误，都尝试使用模拟数据
+      console.warn('ItemStore: API请求失败，使用模拟数据用于演示');
+      this.error = '无法连接到服务器，正在使用演示数据';
+      try {
         await this.loadMockData();
-        return; // 不要抛出错误，继续执行
-      } else if (error.message.includes('认证失败') || error.message.includes('401') || error.message.includes('未授权')) {
-        console.warn('ItemStore: 认证失败，尝试使用模拟数据用于演示');
-        this.error = '认证失败，正在使用演示数据';
-        await this.loadMockData();
-        return; // 不要抛出错误，继续执行
-      } else {
-        this.error = '获取物品数据失败';
+        return;
+      } catch (mockError) {
+        console.error('ItemStore: 加载模拟数据也失败:', mockError);
+        this.items = [];
+        this.filteredItems = [];
+        this.loading = false;
+        throw new Error('数据加载失败');
       }
-
-      this.loading = false;
-      throw new Error(this.error || '未知错误');
     }
   }
 
   // 加载模拟数据（用于服务器不可用时的演示）
   private async loadMockData(): Promise<void> {
-    console.log('ItemStore: 开始加载模拟数据...');
+    console.log('========== ItemStore: 开始加载模拟数据 ==========');
 
     // 获取当前时间，确保模拟数据的时间戳是近期的
     const now = new Date();
@@ -398,20 +390,28 @@ export class ItemStore {
     try {
       // 验证和清理模拟数据
       const itemsWithStatus: Item[] = [];
+      let skippedCount = 0;
+
+      console.log('ItemStore: 开始验证和清理模拟数据，总数:', mockItemsData.length);
       for (let i = 0; i < mockItemsData.length; i++) {
         const item = mockItemsData[i];
         const cleanedItem = this.validateAndCleanItem(item);
 
         if (cleanedItem) {
           itemsWithStatus.push(cleanedItem);
+        } else {
+          skippedCount++;
+          console.warn('ItemStore: 模拟数据验证失败，跳过物品:', item);
         }
       }
+
+      console.log('ItemStore: 模拟数据验证完成，成功:', itemsWithStatus.length, '跳过:', skippedCount);
 
       this.items = itemsWithStatus;
       this.filteredItems = filterItemsLogic(itemsWithStatus, this.currentFilter);
       this.loading = false;
 
-      console.log(`ItemStore: 成功加载 ${itemsWithStatus.length} 个模拟物品`);
+      console.log(`========== ItemStore: 成功加载 ${itemsWithStatus.length} 个模拟物品 ==========`);
 
       // 输出模拟数据统计
       console.log('ItemStore: 模拟数据统计:');
@@ -689,6 +689,133 @@ export class ItemStore {
   searchItems(searchTerm: string): void {
     const filter: ItemFilter = { searchTerm: searchTerm };
     this.filterItems(filter);
+  }
+
+  // 添加使用记录
+  async addUsageRecord(itemId: string, quantity: number, notes?: string): Promise<UsageRecord> {
+    this.loading = true;
+    this.error = null;
+
+    try {
+      if (!this.authToken) {
+        throw new Error('未授权：缺少认证令牌');
+      }
+
+      const recordData: UsageRecordCreateRequest = {
+        quantity: quantity,
+        notes: notes,
+        usedAt: new Date().toISOString()
+      };
+
+      console.log('添加使用记录:', JSON.stringify(recordData));
+
+      const response = await usageRecordAPI.createUsageRecord(itemId, recordData, this.authToken);
+
+      if (!response.data) {
+        throw new Error('API返回数据为空');
+      }
+
+      const newRecord: UsageRecord = (response.data as Object) as UsageRecord;
+
+      // 更新本地物品的使用历史
+      const itemIndex = this.items.findIndex(item => item.id === itemId);
+      if (itemIndex !== -1) {
+        const originalItem = this.items[itemIndex];
+        const updatedItem: Item = {
+          id: originalItem.id,
+          name: originalItem.name,
+          category: originalItem.category,
+          quantity: originalItem.quantity,
+          unit: originalItem.unit,
+          location: originalItem.location,
+          subLocation: originalItem.subLocation,
+          brand: originalItem.brand,
+          price: originalItem.price,
+          purchaseDate: originalItem.purchaseDate,
+          expiryDate: originalItem.expiryDate,
+          notes: originalItem.notes,
+          image: originalItem.image,
+          images: originalItem.images,
+          status: originalItem.status,
+          createdAt: originalItem.createdAt,
+          updatedAt: originalItem.updatedAt,
+          userId: originalItem.userId,
+          barcode: originalItem.barcode,
+          tags: originalItem.tags,
+          consumptionRate: originalItem.consumptionRate,
+          autoConsumption: originalItem.autoConsumption,
+          usageHistory: originalItem.usageHistory ? [...originalItem.usageHistory] : []
+        };
+        const existingHistory: UsageRecord[] = updatedItem.usageHistory ?? [];
+        const newHistory: UsageRecord[] = [newRecord];
+        for (let i = 0; i < existingHistory.length; i++) {
+          newHistory.push(existingHistory[i]);
+        }
+        updatedItem.usageHistory = newHistory;
+
+        // 更新物品数量
+        const currentQuantity = typeof updatedItem.quantity === 'string'
+          ? parseFloat(updatedItem.quantity)
+          : updatedItem.quantity;
+        updatedItem.quantity = Math.max(0, currentQuantity - quantity);
+
+        // 更新状态
+        updatedItem.status = calculateItemStatus(itemToRecord(updatedItem));
+        updatedItem.updatedAt = new Date().toISOString();
+
+        const newItems: Item[] = [];
+        for (let i = 0; i < this.items.length; i++) {
+          if (i === itemIndex) {
+            newItems.push(updatedItem);
+          } else {
+            newItems.push(this.items[i]);
+          }
+        }
+        this.items = newItems;
+        this.filteredItems = filterItemsLogic(newItems, this.currentFilter);
+      }
+
+      this.loading = false;
+      Log.info('ItemStore', `使用记录添加成功: ${newRecord.id}`);
+
+      return newRecord;
+    } catch (error) {
+      console.error('添加使用记录失败:', error);
+
+      if (error.message.includes('认证失败') || error.message.includes('401')) {
+        this.error = '认证失败，请重新登录';
+      } else if (error.message.includes('网络连接失败')) {
+        this.error = '网络连接失败，请检查网络设置';
+      } else {
+        this.error = error.message || '添加使用记录失败';
+      }
+
+      this.loading = false;
+      throw new Error(this.error || '未知错误');
+    }
+  }
+
+  // 获取物品使用记录
+  async getItemUsageRecords(itemId: string): Promise<UsageRecord[]> {
+    try {
+      if (!this.authToken) {
+        throw new Error('未授权：缺少认证令牌');
+      }
+
+      const response = await usageRecordAPI.getItemUsageRecords(itemId, 1, 50, this.authToken);
+
+      if (!response.data) {
+        return [];
+      }
+
+      const records = response.data as UsageRecord[];
+      this.usageRecords = records;
+
+      return records;
+    } catch (error) {
+      console.error('获取使用记录失败:', error);
+      throw new Error(error instanceof Error ? error.message : '获取使用记录失败');
+    }
   }
 }
 

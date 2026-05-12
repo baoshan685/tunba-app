@@ -6,7 +6,7 @@ import { Icon } from '../components/IconComponents';
 import { ItemStatus, Item } from '../models/ItemModel';
 import { TabBar } from '../components/TabBar';
 import { StyleConstants } from '../common/StyleConstants';
-import { ModernIconConstants } from "../common/ModernIconConstants";
+import { AppIconConstants } from "../common/AppIconConstants";
 import { CompatibleIcon } from "../components/CompatibleIcon";
 import { navigationManager } from '../common/NavigationManager';
 import { createAuthStore, AuthStore } from '../store/AuthStore';
@@ -202,7 +202,9 @@ struct StatisticsOptimized {
       .backgroundColor('#F3F4F6');
 
       // 底部Tab导航
-      TabBar();
+      TabBar()
+        .height(68)
+        .width('100%');
     }
     .width('100%')
     .height('100%');
@@ -247,7 +249,7 @@ struct StatisticsOptimized {
     .padding(16)
     .backgroundColor('#FFFFFF')
     .borderRadius(12)
-    .margin({ left: 16, right: 16, bottom: 16 });
+    .margin({ top: 8, left: 16, right: 16, bottom: 16 });
   }
 
   @Builder buildCategorySection() {

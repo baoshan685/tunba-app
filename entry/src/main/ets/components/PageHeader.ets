@@ -4,7 +4,7 @@
  */
 
 import { StyleConstants } from '../common/StyleConstants';
-import { IconConstants } from '../common/IconConstants';
+import { AppIconConstants } from '../common/AppIconConstants';
 import { IconButton, BackButton, SearchButton, MoreButton } from './IconButton';
 import { themeManager } from '../common/ThemeManager';
 
@@ -196,7 +196,7 @@ export struct HomePageHeader {
       showSearch: true,
       actions: [
         {
-          icon: IconConstants.ICON_NOTIFICATION,
+          icon: AppIconConstants.ICON_NOTIFICATION,
           badge: this.notificationCount > 0 ? this.notificationCount.toString() : '',
           tooltip: '通知',
           onClick: () => {
@@ -206,7 +206,7 @@ export struct HomePageHeader {
           }
         },
         {
-          icon: IconConstants.ICON_SETTINGS,
+          icon: AppIconConstants.ICON_SETTINGS,
           tooltip: '设置',
           onClick: () => {
             if (this.onSettings) {

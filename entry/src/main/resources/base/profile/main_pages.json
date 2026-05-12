@@ -7,9 +7,18 @@
     "pages/ItemList",
     "pages/Login",
     "pages/Register",
+    "pages/ForgotPassword",
     "pages/Statistics",
     "pages/Profile",
+    "pages/EditProfile",
     "pages/LocationManagement",
-    "pages/StatisticsOptimized"
+    "pages/EditLocation",
+    "pages/ReminderManagement",
+    "pages/StatisticsOptimized",
+    "pages/WebViewPage",
+    "pages/TermsPage",
+    "pages/PrivacyPage",
+    "pages/HelpCenter",
+    "pages/UsageHistory"
   ]
 }

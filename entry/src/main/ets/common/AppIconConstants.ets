@@ -4,7 +4,7 @@
  * 所有图标文件位于 media 根目录，使用前缀区分类型
  */
 
-// 图标尺寸常量
+// 图标尺寸常量（独立导出，用于通用场景）
 export class IconSize {
   static readonly XS = 12;
   static readonly SM = 16;
@@ -21,15 +21,27 @@ export class IconSize {
  * 文件命名格式: [前缀]_[名称].png
  */
 export class AppIconConstants {
+  // ========== 图标组件使用的尺寸常量 ==========
+  static readonly ICON_SIZE_XS = 12;
+  static readonly ICON_SIZE_SM = 16;
+  static readonly ICON_SIZE_MD = 20;
+  static readonly ICON_SIZE_LG = 24;
+  static readonly ICON_SIZE_XL = 28;
+  static readonly ICON_SIZE_XXL = 32;
+
   // ========== 底栏导航图标 (tb_ 前缀) ==========
   static readonly TAB_HOME = $r('app.media.tb_home');
   static readonly TAB_HOME_ACTIVE = $r('app.media.tb_home');
   static readonly TAB_ITEMS = $r('app.media.tb_items');
   static readonly TAB_ITEMS_ACTIVE = $r('app.media.tb_items');
+  static readonly TAB_LIST = $r('app.media.tb_items');
+  static readonly TAB_LIST_ACTIVE = $r('app.media.tb_items');
   static readonly TAB_ADD = $r('app.media.tb_add');
   static readonly TAB_ADD_ACTIVE = $r('app.media.tb_add');
   static readonly TAB_STATS = $r('app.media.tb_stats');
   static readonly TAB_STATS_ACTIVE = $r('app.media.tbl_stats');
+  static readonly TAB_CHART = $r('app.media.tb_stats');
+  static readonly TAB_CHART_ACTIVE = $r('app.media.tbl_stats');
   static readonly TAB_PROFILE = $r('app.media.tb_profile');
   static readonly TAB_PROFILE_ACTIVE = $r('app.media.tb_profile');
 
@@ -63,7 +75,6 @@ export class AppIconConstants {
   static readonly CATEGORY_OTHER = $r('app.media.cat_other');
 
   // ========== 物品类型图标 ==========
-  // 注意：item/type 目录下的文件需要特殊处理
   static readonly TYPE_FROZEN = $r('app.media.ic_category_food');
   static readonly TYPE_COSMETICS = $r('app.media.cat_skincare');
   static readonly TYPE_TOOLS = $r('app.media.cat_daily');
@@ -105,6 +116,7 @@ export class AppIconConstants {
 
   // ========== 今日提醒图标 (alert_ 前缀) ==========
   static readonly ALERT_EXPIRING = $r('app.media.alert_expiring_soon');
+  static readonly ALERT_EXPIRED = $r('app.media.alert_expiring_soon');
   static readonly ALERT_LOW_STOCK = $r('app.media.alert_low_stock');
 
   // ========== 物品详情图标 (detail_ 前缀) ==========
@@ -121,9 +133,19 @@ export class AppIconConstants {
 
   // ========== 通用操作图标 (ext_ 前缀) ==========
   static readonly ICON_ADD = $r('app.media.ic_add');
-  static readonly ICON_BACK = $r('app.media.ic_back');
+  static readonly ICON_ADD_NEW = $r('app.media.ic_add_new');
+  static readonly ICON_ADD_CIRCLE = $r('app.media.ic_add_circle');
+  static readonly ICON_BACK = $r('app.media.ext_back');
+  static readonly ICON_ARROW_RIGHT = $r('app.media.ext_back');
   static readonly ICON_AVATAR = $r('app.media.ext_avatar');
   static readonly ICON_EMAIL = $r('app.media.ext_email');
+  static readonly ICON_PASSWORD = $r('app.media.ic_settings');
+
+  // ========== 其他常用图标（兼容性） ==========
+  static readonly ICON_CAMERA = $r('app.media.qa_camera');
+  static readonly ICON_GALLERY = $r('app.media.add_upload_photo');
+  static readonly ICON_ERROR = $r('app.media.rm_delete');
+  static readonly IMPORT_ICON = $r('app.media.add_recognize_order');
 
   // ========== 通用图标（保留旧资源兼容） ==========
   static readonly ICON_BACK_OLD = $r('app.media.ic_back');

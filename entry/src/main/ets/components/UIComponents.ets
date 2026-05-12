@@ -4,7 +4,7 @@
  */
 
 import { StyleConstants } from '../common/StyleConstants';
-import { ModernIconConstants as IconConstants } from "../common/ModernIconConstants";
+import { AppIconConstants as IconConstants } from "../common/AppIconConstants";
 import { CompatibleIcon } from "./CompatibleIcon";
 import { Icon, StatusIcon } from './IconComponents';
 

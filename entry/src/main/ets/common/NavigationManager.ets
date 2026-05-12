@@ -5,11 +5,12 @@
 
 import router from '@ohos.router';
 import { eventBus } from './EventBus';
-import { ModernIconConstants } from './ModernIconConstants';
+import { AppIconConstants } from './AppIconConstants';
+import { TransitionUtils, TransitionType } from '../utils/TransitionUtils';
 
 export interface TabInfo {
-  icon: string;
-  activeIcon: string;
+  icon: Resource;
+  activeIcon: Resource;
   label: string;
   route: string;
   emojiIcon?: string;  // 表情符号图标（可选）
@@ -32,40 +33,40 @@ export class NavigationManager {
   private currentPageContext: string = ''; // 当前页面上下文
   private tabItems: TabInfo[] = [
     {
-      icon: ModernIconConstants.TAB_HOME,
-      activeIcon: ModernIconConstants.TAB_HOME_ACTIVE,
+      icon: AppIconConstants.TAB_HOME,
+      activeIcon: AppIconConstants.TAB_HOME_ACTIVE,
       label: '首页',
       route: 'pages/Index',
       emojiIcon: '🏠',
       emojiActiveIcon: '🏠'
     },
     {
-      icon: ModernIconConstants.TAB_LIST,
-      activeIcon: ModernIconConstants.TAB_LIST_ACTIVE,
+      icon: AppIconConstants.TAB_LIST,
+      activeIcon: AppIconConstants.TAB_LIST_ACTIVE,
       label: '物品',
       route: 'pages/ItemList',
       emojiIcon: '📋',
       emojiActiveIcon: '📋'
     },
     {
-      icon: ModernIconConstants.TAB_ADD,
-      activeIcon: ModernIconConstants.TAB_ADD_ACTIVE,
+      icon: AppIconConstants.TAB_ADD,
+      activeIcon: AppIconConstants.TAB_ADD_ACTIVE,
       label: '添加',
       route: 'pages/AddItem',
       emojiIcon: '➕',
       emojiActiveIcon: '✨'
     },
     {
-      icon: ModernIconConstants.TAB_CHART,
-      activeIcon: ModernIconConstants.TAB_CHART_ACTIVE,
+      icon: AppIconConstants.TAB_CHART,
+      activeIcon: AppIconConstants.TAB_CHART_ACTIVE,
       label: '统计',
       route: 'pages/Statistics',
       emojiIcon: '📊',
       emojiActiveIcon: '📈'
     },
     {
-      icon: ModernIconConstants.TAB_PROFILE,
-      activeIcon: ModernIconConstants.TAB_PROFILE_ACTIVE,
+      icon: AppIconConstants.TAB_PROFILE,
+      activeIcon: AppIconConstants.TAB_PROFILE_ACTIVE,
       label: '我的',
       route: 'pages/Profile',
       emojiIcon: '👤',
@@ -109,10 +110,7 @@ export class NavigationManager {
    * 导航到指定页面
    */
   async navigateToTab(index: number): Promise<boolean> {
-    if (this.isNavigating) {
-      console.log('NavigationManager: 正在导航中，忽略重复请求');
-      return false;
-    }
+    console.log('NavigationManager: navigateToTab开始，索引:', index, '当前索引:', this.currentIndex);
 
     if (index < 0 || index >= this.tabItems.length) {
       console.error('NavigationManager: 无效的Tab索引:', index);
@@ -126,28 +124,31 @@ export class NavigationManager {
       return true;
     }
 
-    this.isNavigating = true;
     const targetRoute = this.tabItems[index].route;
 
     try {
-      console.log('NavigationManager: 导航到:', targetRoute);
+      console.log('NavigationManager: 使用replaceUrl导航到:', targetRoute);
 
-      // 使用pushUrl进行导航
-      await router.pushUrl({
-        url: targetRoute
+      // 使用replaceUrl进行导航，避免路由栈无限增长
+      await router.replaceUrl({
+        url: targetRoute,
+        params: { fromTab: true }
       });
 
       // 导航成功后更新状态
-      this.setCurrentIndex(index);
+      this.currentIndex = index;  // 直接更新索引，避免setCurrentIndex的限制
       this.setCurrentPageContext(targetRoute);
+
+      // 发送状态变更事件
+      const eventData: TabChangeData = { index };
+      eventBus.emit('tabIndexChanged', eventData);
+
       console.log('NavigationManager: 导航成功，索引:', index);
       return true;
 
     } catch (error) {
       console.error('NavigationManager: 导航失败:', error);
       return false;
-    } finally {
-      this.isNavigating = false;
     }
   }
 
@@ -265,6 +266,49 @@ export class NavigationManager {
       return this.tabItems[index];
     }
     return null;
+  }
+
+  /**
+   * 带转场的页面跳转
+   * @param url 目标页面路径
+   * @param params 路由参数
+   * @param transitionType 转场类型
+   */
+  async navigateWithTransition(
+    url: string,
+    params?: Record<string, Object>,
+    transitionType: TransitionType = TransitionType.HORIZONTAL
+  ): Promise<boolean> {
+    try {
+      await TransitionUtils.push(url, params, transitionType);
+      return true;
+    } catch (error) {
+      console.error('NavigationManager: 转场导航失败:', error);
+      return false;
+    }
+  }
+
+  /**
+   * 返回上一页
+   */
+  async navigateBack(): Promise<void> {
+    await TransitionUtils.back();
+  }
+
+  /**
+   * 替换当前页面
+   */
+  async replacePage(
+    url: string,
+    params?: Record<string, Object>
+  ): Promise<boolean> {
+    try {
+      await TransitionUtils.replace(url, params);
+      return true;
+    } catch (error) {
+      console.error('NavigationManager: 替换页面失败:', error);
+      return false;
+    }
   }
 }
 

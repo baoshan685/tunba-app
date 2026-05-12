@@ -8,6 +8,7 @@ import { navigationManager } from '../common/NavigationManager';
 import { createAuthStore, AuthStore } from '../store/AuthStore';
 import { StorageService } from '../services/StorageService';
 import { Context } from '@kit.AbilityKit';
+import { SystemUtils } from '../utils/SystemUtils';
 
 @Entry
 @Component
@@ -18,6 +19,7 @@ struct ItemList {
   @State selectedCategory: string = '';
   @State searchKeyword: string = '';
   @State filteredItems: Item[] = [];
+  @State bottomSafeHeight: number = 80; // 默认80vp
 
   private context: Context = getContext(this);
   private storageService: StorageService | null = null;
@@ -29,6 +31,28 @@ struct ItemList {
     this.loadItems();
     navigationManager.setCurrentPageContext('pages/ItemList');
     navigationManager.updateCurrentIndexFromRoute();
+    this.initSystemUtils();
+  }
+
+  /**
+   * 页面转场动效
+   * Tab页面转场 - 轻微淡入淡出
+   */
+  pageTransition() {
+    PageTransitionEnter({
+      duration: 200,
+      curve: Curve.EaseInOut
+    });
+
+    PageTransitionExit({
+      duration: 200,
+      curve: Curve.EaseInOut
+    });
+  }
+
+  private async initSystemUtils() {
+    await SystemUtils.init(getContext(this));
+    this.bottomSafeHeight = SystemUtils.getBottomSafeArea();
   }
 
   private initializeServices() {
@@ -82,7 +106,10 @@ struct ItemList {
         this.ItemsList();
       }
 
-      TabBar();
+      // TabBar固定在底部
+      TabBar()
+        .height(68)
+        .width('100%');
     }
     .width('100%')
     .height('100%')
@@ -90,29 +117,52 @@ struct ItemList {
   }
 
   @Builder PageHeader() {
-    Row() {
-      Text('物品管理')
-        .fontSize(AppFontSize.XXL)
-        .fontWeight(AppFontWeight.BOLD)
-        .fontColor(AppColors.TEXT_PRIMARY)
-        .layoutWeight(1);
+    Column() {
+      // 第一行：标题和添加按钮
+      Row() {
+        Text('物品管理')
+          .fontSize(AppFontSize.XXL)
+          .fontWeight(AppFontWeight.BOLD)
+          .fontColor(AppColors.TEXT_PRIMARY);
 
-      // 搜索栏
+        Blank();
+
+        // 添加按钮
+        Button() {
+          Image(AppIconConstants.ICON_ADD_NEW)
+            .width(20)
+            .height(20)
+            .objectFit(ImageFit.Contain)
+            .fillColor(AppColors.BG_PRIMARY);
+        }
+        .width(48)
+        .height(48)
+        .backgroundColor(Color.Transparent)
+        .borderRadius(AppRadius.ROUND)
+        .onClick(() => {
+          navigationManager.navigateToTab(2);
+        });
+      }
+      .width('100%')
+      .margin({ bottom: AppSpacing.SM });
+
+      // 第二行：搜索栏（独占一行，更宽敞）
       Row() {
         Image(AppIconConstants.QUICK_SEARCH)
-          .width(16)
-          .height(16)
+          .width(18)
+          .height(18)
           .objectFit(ImageFit.Contain)
           .fillColor(AppColors.TEXT_TERTIARY)
-          .margin({ right: 8 });
+          .margin({ right: AppSpacing.SM });
 
-        TextInput({ placeholder: '搜索物品...', text: this.searchKeyword })
+        TextInput({ placeholder: '搜索物品名称、品牌或位置...', text: this.searchKeyword })
           .layoutWeight(1)
           .backgroundColor('transparent')
           .border({ width: 0 })
           .fontSize(AppFontSize.MD)
           .fontColor(AppColors.TEXT_PRIMARY)
           .placeholderColor(AppColors.TEXT_TERTIARY)
+          .placeholderFont({ size: AppFontSize.MD })
           .onChange((value: string) => {
             this.searchKeyword = value;
             this.filterItems();
@@ -124,40 +174,26 @@ struct ItemList {
               .fontSize(14)
               .fontColor(AppColors.TEXT_TERTIARY);
           }
-          .width(24)
-          .height(24)
+          .width(28)
+          .height(28)
           .backgroundColor(AppColors.BG_TERTIARY)
           .borderRadius(AppRadius.ROUND)
+          .margin({ left: AppSpacing.SM })
           .onClick(() => {
             this.searchKeyword = '';
             this.filterItems();
           });
         }
       }
-      .width(180)
-      .height(40)
+      .width('100%')
+      .height(44)
       .padding({ left: AppSpacing.MD, right: AppSpacing.MD })
-      .backgroundColor(AppColors.BG_PRIMARY)
+      .backgroundColor(AppColors.BG_SECONDARY)
       .borderRadius(AppRadius.LG);
-
-      // 添加按钮
-      Button() {
-        Text('+')
-          .fontSize(20)
-          .fontColor(AppColors.BG_PRIMARY);
-      }
-      .width(40)
-      .height(40)
-      .backgroundColor(AppColors.PRIMARY)
-      .borderRadius(AppRadius.ROUND)
-      .margin({ left: AppSpacing.MD })
-      .onClick(() => {
-        navigationManager.navigateToTab(2);
-      });
     }
     .width('100%')
-    .height(60)
-    .padding({ left: AppSpacing.LG, right: AppSpacing.LG, top: AppSpacing.MD, bottom: AppSpacing.MD })
+    .height(AppSpacing.HEADER_HEIGHT_EXPANDED)
+    .padding({ left: AppSpacing.LG, right: AppSpacing.LG, top: AppSpacing.LG, bottom: AppSpacing.MD })
     .backgroundColor(AppColors.BG_PRIMARY);
   }
 
@@ -173,22 +209,24 @@ struct ItemList {
         .padding({ right: AppSpacing.LG });
       }
       .scrollable(ScrollDirection.Horizontal)
-      .scrollBar(BarState.Off);
+      .scrollBar(BarState.Off)
+      .width('100%');
     }
     .width('100%')
-    .padding({ left: AppSpacing.LG, top: AppSpacing.SM, bottom: AppSpacing.SM })
+    .padding({ left: AppSpacing.LG, top: AppSpacing.MD, bottom: AppSpacing.MD })
     .backgroundColor(AppColors.BG_PRIMARY);
   }
 
   @Builder CategoryTab(title: string, category: string, isSelected: boolean) {
     Text(title)
       .fontSize(AppFontSize.MD)
-      .fontWeight(AppFontWeight.MEDIUM)
+      .fontWeight(isSelected ? AppFontWeight.BOLD : AppFontWeight.MEDIUM)
       .fontColor(isSelected ? AppColors.BG_PRIMARY : AppColors.TEXT_SECONDARY)
-      .padding({ left: AppSpacing.LG, right: AppSpacing.LG, top: 6, bottom: 6 })
+      .padding({ left: AppSpacing.LG, right: AppSpacing.LG, top: 8, bottom: 8 })
       .backgroundColor(isSelected ? AppColors.PRIMARY : AppColors.BG_SECONDARY)
-      .borderRadius(AppRadius.LG)
+      .borderRadius(AppRadius.XL)
       .margin({ right: AppSpacing.SM })
+      .animation({ duration: 200, curve: Curve.EaseInOut })
       .onClick(() => {
         this.selectedCategory = category;
         this.filterItems();
@@ -248,7 +286,7 @@ struct ItemList {
     .width('100%')
     .layoutWeight(1)
     .backgroundColor(AppColors.BG_SECONDARY)
-    .padding({ top: AppSpacing.SM })
+    .padding({ top: AppSpacing.SM, bottom: AppSpacing.LG })
     .onReachEnd(() => {
       // 可以在这里实现分页加载
     });
@@ -256,38 +294,63 @@ struct ItemList {
 
   @Builder ItemCard(item: Item) {
     Row() {
-      // 分类图标
-      Image(AppIconConstants.getCategoryIcon(item.category))
-        .width(48)
-        .height(48)
-        .objectFit(ImageFit.Contain)
-        .margin({ right: AppSpacing.MD });
+      // 分类图标（带背景）
+      Stack() {
+        Image(AppIconConstants.getCategoryIcon(item.category))
+          .width(28)
+          .height(28)
+          .objectFit(ImageFit.Contain)
+          .fillColor(this.getCategoryIconColor(item.category));
+      }
+      .width(48)
+      .height(48)
+      .backgroundColor(this.getCategoryIconBg(item.category))
+      .borderRadius(AppRadius.LG)
+      .margin({ right: AppSpacing.MD });
 
       // 物品信息
       Column() {
         Text(item.name)
-          .fontSize(AppFontSize.MD)
+          .fontSize(AppFontSize.LG)
           .fontWeight(AppFontWeight.MEDIUM)
           .fontColor(AppColors.TEXT_PRIMARY)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis });
 
-        Text(`${item.location} · ${item.quantity}${item.unit}`)
-          .fontSize(AppFontSize.SM)
-          .fontColor(AppColors.TEXT_SECONDARY)
-          .margin({ top: 2 });
+        Row() {
+          Text(item.location)
+            .fontSize(AppFontSize.SM)
+            .fontColor(AppColors.TEXT_TERTIARY);
+
+          Text(' · ')
+            .fontSize(AppFontSize.SM)
+            .fontColor(AppColors.TEXT_TERTIARY);
+
+          Text(`${item.quantity}${item.unit}`)
+            .fontSize(AppFontSize.SM)
+            .fontColor(AppColors.TEXT_TERTIARY);
+        }
+        .margin({ top: 4 });
+
+        // 状态标签（放在信息下方，更显眼）
+        Text(this.getStatusText(item.status))
+          .fontSize(AppFontSize.XS)
+          .fontWeight(AppFontWeight.MEDIUM)
+          .fontColor(this.getStatusTextColor(item.status))
+          .padding({ left: AppSpacing.SM, right: AppSpacing.SM, top: 2, bottom: 2 })
+          .backgroundColor(this.getStatusBackgroundColor(item.status))
+          .borderRadius(AppRadius.SM)
+          .margin({ top: 6 });
       }
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start);
 
-      // 状态标签
-      Text(this.getStatusText(item.status))
-        .fontSize(AppFontSize.XS)
-        .fontWeight(AppFontWeight.MEDIUM)
-        .fontColor(this.getStatusTextColor(item.status))
-        .padding({ left: AppSpacing.SM, right: AppSpacing.SM, top: 4, bottom: 4 })
-        .backgroundColor(this.getStatusBackgroundColor(item.status))
-        .borderRadius(AppRadius.SM);
+      // 右侧箭头
+      Text('›')
+        .fontSize(24)
+        .fontColor(AppColors.TEXT_TERTIARY)
+        .opacity(0.5)
+        .lineHeight(20);
     }
     .width('100%')
     .padding(AppSpacing.MD)
@@ -300,6 +363,26 @@ struct ItemList {
         params: { itemId: item.id }
       });
     });
+  }
+
+  // 获取分类图标颜色
+  private getCategoryIconColor(category: string): string {
+    switch (category) {
+      case 'food': return '#FF6B6B';
+      case 'cosmetics': return '#4ECDC4';
+      case 'medicine': return '#45B7D1';
+      default: return AppColors.PRIMARY;
+    }
+  }
+
+  // 获取分类图标背景色
+  private getCategoryIconBg(category: string): string {
+    switch (category) {
+      case 'food': return '#FFE5E5';
+      case 'cosmetics': return '#E5FAF8';
+      case 'medicine': return '#E5F4FA';
+      default: return AppColors.PRIMARY_BG;
+    }
   }
 
   private filterItems() {

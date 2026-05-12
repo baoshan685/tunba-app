@@ -41,15 +41,17 @@ export interface Item {
 
 // 用户接口
 export interface User {
-  id: number;
+  id: number | string;
   username: string;
   email: string;
   avatar?: string;
   isActive?: boolean;
   lastLoginAt?: string;
-  role: 'user' | 'admin';
-  createdAt: string;
-  updatedAt: string;
+  role?: 'user' | 'admin';
+  createdAt?: string;
+  updatedAt?: string;
+  phone?: string;
+  nickname?: string;
 }
 
 // 物品过滤器接口

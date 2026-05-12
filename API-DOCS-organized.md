@@ -1,0 +1,711 @@
+# Tun API Documentation (Organized)
+
+## Basic Info
+- Title: 囤吧 (Tun) API 文档
+- Version: 1.0.0
+- Description: 囤吧家庭物品管理系统后端 API 接口文档
+
+## Servers
+- 本地开发服务器: `http://localhost:3001/api/v1`
+- 生产环境服务器: `https://www.bietun.cn/api/v1`
+- 本地开发服务器（兼容旧版路由别名）: `http://localhost:3001/api`
+- 生产环境服务器（兼容旧版路由别名）: `https://www.bietun.cn/api`
+
+## Auth
+- Type: Bearer JWT
+- Header: `Authorization: Bearer <token>`
+
+## Modules
+- Admin: 系统管理相关接口
+- Auth: 用户认证与授权
+- Items: 物品管理
+- Monitoring: 系统监控与告警接口
+- Public: 公开接口 (无需认证)
+
+## API List By Module
+
+### AI
+- **POST /ai/chat/consume**
+  - summary: 对话消耗指令
+  - auth: required
+  - params: none
+  - requestBody: yes
+  - responses: 200
+- **POST /ai/multi-recognize**
+  - summary: 多商品识别 (智谱AI)
+  - auth: required
+  - params: none
+  - requestBody: yes
+  - responses: 200, 400
+- **POST /ai/photo-recognize**
+  - summary: 图片识别 (简化版)
+  - auth: required
+  - params: none
+  - requestBody: yes
+  - responses: 200
+- **POST /ai/physical-recognize**
+  - summary: 实物识别
+  - auth: required
+  - params: none
+  - requestBody: yes
+  - responses: 200, 400, 401, 500
+- **POST /ai/recognize**
+  - summary: 图片识别 (智谱AI)
+  - auth: required
+  - params: none
+  - requestBody: yes
+  - responses: 200, 400
+- **GET /ai/sharp-health**
+  - summary: 检查Sharp图像处理模块状态
+  - auth: public
+  - params: none
+  - requestBody: no
+  - responses: 200
+- **GET /ai/status**
+  - summary: 获取AI服务状态
+  - auth: required
+  - params: none
+  - requestBody: no
+  - responses: 200
+
+### AI Usage
+- **GET /ai-usage/my-stats**
+  - summary: 获取我的AI使用统计
+  - auth: required
+  - params: query:startDate, query:endDate, query:type
+  - requestBody: no
+  - responses: 200
+- **GET /ai-usage/overview**
+  - summary: 获取AI使用统计概览 (管理员)
+  - auth: required
+  - params: query:startDate, query:endDate
+  - requestBody: no
+  - responses: 200
+- **GET /ai-usage/stats**
+  - summary: 获取AI使用统计 (管理员)
+  - auth: required
+  - params: query:page, query:limit, query:startDate, query:endDate, query:userId, query:type, query:success
+  - requestBody: no
+  - responses: 200
+
+### Admin
+- **GET /admin/action-logs**
+  - summary: 获取用户行为日志
+  - auth: required
+  - params: query:page, query:limit, query:userId, query:actionType, query:startDate, query:endDate
+  - requestBody: no
+  - responses: 200
+- **POST /admin/api-keys/{keyId}/test**
+  - summary: 测试API密钥
+  - auth: required
+  - params: path:keyId*
+  - requestBody: no
+  - responses: 200
+- **DELETE /admin/api-keys/{keyId}**
+  - summary: 删除API密钥
+  - auth: required
+  - params: path:keyId*
+  - requestBody: no
+  - responses: 200
+- **GET /admin/api-keys/{keyId}**
+  - summary: 获取API密钥详情
+  - auth: required
+  - params: path:keyId*, query:includeSecret
+  - requestBody: no
+  - responses: 200, 404
+- **PUT /admin/api-keys/{keyId}**
+  - summary: 更新API密钥
+  - auth: required
+  - params: path:keyId*
+  - requestBody: yes
+  - responses: 200
+- **PUT /admin/api-keys/load-balance-strategy**
+  - summary: 更新负载均衡策略
+  - auth: required
+  - params: none
+  - requestBody: yes
+  - responses: 200
+- **POST /admin/api-keys/reset-stats**
+  - summary: 重置API密钥统计信息
+  - auth: required
+  - params: none
+  - requestBody: no
+  - responses: 200
+- **GET /admin/api-keys**
+  - summary: 获取API密钥列表
+  - auth: required
+  - params: none
+  - requestBody: no
+  - responses: 200
+- **POST /admin/api-keys**
+  - summary: 添加API密钥
+  - auth: required
+  - params: none
+  - requestBody: yes
+  - responses: 200, 400
+- **POST /admin/backup**
+  - summary: 创建系统备份
+  - auth: required
+  - params: none
+  - requestBody: no
+  - responses: 200
+- **POST /admin/backups/{backupId}/restore**
+  - summary: 恢复备份
+  - auth: required
+  - params: path:backupId*
+  - requestBody: no
+  - responses: 200
+- **DELETE /admin/backups/{backupId}**
+  - summary: 删除备份
+  - auth: required
+  - params: path:backupId*
+  - requestBody: no
+  - responses: 200
+- **GET /admin/backups**
+  - summary: 获取备份列表
+  - auth: required
+  - params: none
+  - requestBody: no
+  - responses: 200
+- **POST /admin/cleanup**
+  - summary: 清理过期数据
+  - auth: required
+  - params: none
+  - requestBody: no
+  - responses: 200
+- **GET /admin/email/status**
+  - summary: 检查邮件服务状态
+  - auth: required
+  - params: none
+  - requestBody: no
+  - responses: 200
+- **GET /admin/logs**
+  - summary: 获取系统日志
+  - auth: required
+  - params: query:page, query:limit, query:level, query:startDate, query:endDate, query:file
+  - requestBody: no
+  - responses: 200
+- **GET /admin/settings**
+  - summary: 获取系统设置
+  - auth: required
+  - params: query:category
+  - requestBody: no
+  - responses: 200, 500
+- **PUT /admin/settings**
+  - summary: 更新系统设置
+  - auth: required
+  - params: none
+  - requestBody: yes
+  - responses: 200, 400, 500
+- **GET /admin/stats**
+  - summary: 获取系统统计信息
+  - auth: required
+  - params: none
+  - requestBody: no
+  - responses: 200, 500
+- **PATCH /admin/users/{id}/promote**
+  - summary: 设置用户为管理员
+  - auth: required
+  - params: path:id*
+  - requestBody: no
+  - responses: 200, 400, 404, 500
+- **PATCH /admin/users/{id}/status**
+  - summary: 更新用户状态
+  - auth: required
+  - params: path:id*
+  - requestBody: yes
+  - responses: 200, 400, 404, 500
+- **GET /admin/users/{id}**
+  - summary: 获取用户详情
+  - auth: required
+  - params: path:id*
+  - requestBody: no
+  - responses: 200, 404, 500
+- **GET /admin/users**
+  - summary: 获取用户列表
+  - auth: required
+  - params: query:page, query:limit, query:search, query:status
+  - requestBody: no
+  - responses: 200, 500
+
+### Auth
+- **GET /auth/captcha**
+  - summary: 获取验证码
+  - auth: public
+  - params: none
+  - requestBody: no
+  - responses: 200, 500
+- **POST /auth/forgot**
+  - summary: 忘记密码（发送重置邮件）
+  - auth: public
+  - params: none
+  - requestBody: yes
+  - responses: 200, 400, 500
+- **POST /auth/login**
+  - summary: 用户登录
+  - auth: public
+  - params: none
+  - requestBody: yes
+  - responses: 200, 400, 401, 500
+- **POST /auth/logout**
+  - summary: 用户登出
+  - auth: required
+  - params: none
+  - requestBody: no
+  - responses: 200, 401, 500
+- **GET /auth/me**
+  - summary: 获取当前用户信息
+  - auth: required
+  - params: none
+  - requestBody: no
+  - responses: 200, 401
+- **POST /auth/refresh**
+  - summary: 刷新访问令牌
+  - auth: public
+  - params: none
+  - requestBody: yes
+  - responses: 200, 401
+- **POST /auth/register**
+  - summary: 用户注册
+  - auth: public
+  - params: none
+  - requestBody: yes
+  - responses: 201, 400, 500
+- **POST /auth/reset**
+  - summary: 重置密码
+  - auth: public
+  - params: none
+  - requestBody: yes
+  - responses: 200, 400, 500
+
+### AutoConsumption
+- **GET /auto-consumption/status**
+  - summary: 获取定时任务状态
+  - auth: required
+  - params: none
+  - requestBody: no
+  - responses: 200, 401, 500
+- **POST /auto-consumption/toggle**
+  - summary: 切换物品自动消耗状态
+  - auth: required
+  - params: none
+  - requestBody: yes
+  - responses: 200, 400
+- **POST /auto-consumption/trigger**
+  - summary: 手动触发自动消耗任务
+  - auth: required
+  - params: none
+  - requestBody: no
+  - responses: 200
+
+### Categories
+- **DELETE /categories/{id}**
+  - summary: 删除分类 (需要认证)
+  - auth: required
+  - params: path:id*
+  - requestBody: no
+  - responses: 200, 401, 404, 500
+- **GET /categories/{id}**
+  - summary: 获取单个分类详情
+  - auth: public
+  - params: path:id*
+  - requestBody: no
+  - responses: 200, 404, 500
+- **PUT /categories/{id}**
+  - summary: 更新分类 (需要认证)
+  - auth: required
+  - params: path:id*
+  - requestBody: yes
+  - responses: 200, 400, 401, 404, 500
+- **GET /categories**
+  - summary: 获取所有分类
+  - auth: public
+  - params: none
+  - requestBody: no
+  - responses: 200, 500
+- **POST /categories**
+  - summary: 创建新分类 (需要认证)
+  - auth: required
+  - params: none
+  - requestBody: yes
+  - responses: 201, 400, 401, 500
+
+### Families
+- **POST /families/{id}/leave**
+  - summary: 退出家庭
+  - auth: required
+  - params: path:id*
+  - requestBody: no
+  - responses: 200, 400, 401, 404, 500
+- **DELETE /families/{id}/members/{userId}**
+  - summary: 移除家庭成员
+  - auth: required
+  - params: path:id*, path:userId*
+  - requestBody: no
+  - responses: 200, 400, 403, 404, 500
+- **PUT /families/{id}/members/{userId}**
+  - summary: 更新成员角色
+  - auth: required
+  - params: path:id*, path:userId*
+  - requestBody: yes
+  - responses: 200, 400, 403, 404, 500
+- **POST /families/{id}/members**
+  - summary: 添加家庭成员
+  - auth: required
+  - params: path:id*
+  - requestBody: yes
+  - responses: 201, 400, 401, 403, 404, 500
+- **DELETE /families/{id}**
+  - summary: 删除家庭
+  - auth: required
+  - params: path:id*
+  - requestBody: no
+  - responses: 200, 401, 403, 404, 500
+- **GET /families/{id}**
+  - summary: 获取家庭详情
+  - auth: required
+  - params: path:id*
+  - requestBody: no
+  - responses: 200, 401, 403, 404, 500
+- **PUT /families/{id}**
+  - summary: 更新家庭信息
+  - auth: required
+  - params: path:id*
+  - requestBody: yes
+  - responses: 200, 400, 401, 403, 404, 500
+- **GET /families**
+  - summary: 获取我的家庭列表
+  - auth: required
+  - params: none
+  - requestBody: no
+  - responses: 200, 401, 500
+- **POST /families**
+  - summary: 创建家庭
+  - auth: required
+  - params: none
+  - requestBody: yes
+  - responses: 201, 400, 401, 500
+
+### Feedback
+- **GET /feedback/my**
+  - summary: 获取我的反馈列表
+  - auth: required
+  - params: query:page, query:limit
+  - requestBody: no
+  - responses: 200, 401, 500
+- **POST /feedback**
+  - summary: 提交反馈
+  - auth: required
+  - params: none
+  - requestBody: yes
+  - responses: 200
+
+### Items
+- **GET /items/{id}/usage**
+  - summary: 获取特定物品的使用记录
+  - auth: required
+  - params: path:id*, query:page, query:limit
+  - requestBody: no
+  - responses: 200, 401, 404, 500
+- **POST /items/{id}/usage**
+  - summary: 创建使用记录
+  - auth: required
+  - params: path:id*
+  - requestBody: yes
+  - responses: 201, 400, 401, 404, 500
+- **DELETE /items/{id}**
+  - summary: 删除物品
+  - auth: required
+  - params: path:id*
+  - requestBody: no
+  - responses: 200, 401, 404, 500
+- **GET /items/{id}**
+  - summary: 获取单个物品详情
+  - auth: required
+  - params: path:id*
+  - requestBody: no
+  - responses: 200, 400, 401, 404, 500
+- **PUT /items/{id}**
+  - summary: 更新物品信息
+  - auth: required
+  - params: path:id*
+  - requestBody: yes
+  - responses: 200, 400, 401, 404, 500
+- **POST /items/batch**
+  - summary: 批量操作物品
+  - auth: required
+  - params: none
+  - requestBody: yes
+  - responses: 200, 400, 401, 500
+- **POST /items/match**
+  - summary: 物品匹配
+  - auth: required
+  - params: none
+  - requestBody: yes
+  - responses: 200, 400, 401, 500
+- **GET /items/stats/overview**
+  - summary: 获取统计信息
+  - auth: required
+  - params: none
+  - requestBody: no
+  - responses: 200, 401, 500
+- **GET /items/usage/all**
+  - summary: 获取所有使用记录
+  - auth: required
+  - params: query:page, query:limit
+  - requestBody: no
+  - responses: 200, 401, 500
+- **GET /items**
+  - summary: 获取物品列表
+  - auth: required
+  - params: query:page, query:limit, query:search, query:category, query:location
+  - requestBody: no
+  - responses: 200, 401, 500
+- **POST /items**
+  - summary: 创建新物品
+  - auth: required
+  - params: none
+  - requestBody: yes
+  - responses: 201, 400, 401, 500
+
+### Locations
+- **PUT /locations/{id}/default**
+  - summary: 设置默认位置
+  - auth: required
+  - params: path:id*
+  - requestBody: no
+  - responses: 200, 401, 404, 500
+- **PUT /locations/{id}/sublocations/reorder**
+  - summary: 批量更新子位置排序
+  - auth: required
+  - params: path:id*
+  - requestBody: yes
+  - responses: 200, 400, 401, 404, 500
+- **GET /locations/{id}/sublocations**
+  - summary: 获取位置的所有子位置
+  - auth: required
+  - params: path:id*
+  - requestBody: no
+  - responses: 200, 404
+- **POST /locations/{id}/sublocations**
+  - summary: 创建子位置
+  - auth: required
+  - params: path:id*
+  - requestBody: yes
+  - responses: 201, 400, 401, 404, 500
+- **DELETE /locations/{id}**
+  - summary: 删除位置
+  - auth: required
+  - params: path:id*
+  - requestBody: no
+  - responses: 200, 400, 401, 404, 500
+- **PUT /locations/{id}**
+  - summary: 更新位置
+  - auth: required
+  - params: path:id*
+  - requestBody: yes
+  - responses: 200, 400, 401, 404, 500
+- **PUT /locations/reorder**
+  - summary: 批量更新位置排序
+  - auth: required
+  - params: none
+  - requestBody: yes
+  - responses: 200, 400, 401, 500
+- **DELETE /locations/sublocations/{id}**
+  - summary: 删除子位置
+  - auth: required
+  - params: path:id*
+  - requestBody: no
+  - responses: 200, 404
+- **PUT /locations/sublocations/{id}**
+  - summary: 更新子位置
+  - auth: required
+  - params: path:id*
+  - requestBody: yes
+  - responses: 200, 400, 401, 404, 500
+- **GET /locations**
+  - summary: 获取用户的所有位置
+  - auth: required
+  - params: none
+  - requestBody: no
+  - responses: 200, 401, 500
+- **POST /locations**
+  - summary: 创建新位置
+  - auth: required
+  - params: none
+  - requestBody: yes
+  - responses: 201, 400, 401, 500
+
+### Monitoring
+- **GET /health**
+  - summary: 健康检查
+  - auth: public
+  - params: none
+  - requestBody: no
+  - responses: 200, 503
+- **POST /monitoring/alerts/{alertId}/acknowledge**
+  - summary: 确认告警
+  - auth: public
+  - params: path:alertId*
+  - requestBody: no
+  - responses: 200, 404, 500
+- **DELETE /monitoring/alerts/acknowledged**
+  - summary: 清除已确认的告警
+  - auth: public
+  - params: none
+  - requestBody: no
+  - responses: 200, 500
+- **PUT /monitoring/alerts/thresholds**
+  - summary: 更新告警阈值
+  - auth: public
+  - params: none
+  - requestBody: yes
+  - responses: 200, 400, 500
+- **GET /monitoring/alerts**
+  - summary: 获取告警列表
+  - auth: public
+  - params: query:includeAcknowledged, query:limit
+  - requestBody: no
+  - responses: 200, 500
+- **POST /monitoring/failover/reset**
+  - summary: 重置断路器
+  - auth: public
+  - params: none
+  - requestBody: yes
+  - responses: 200, 500
+- **GET /monitoring/failover**
+  - summary: 获取故障切换状态
+  - auth: public
+  - params: none
+  - requestBody: no
+  - responses: 200, 500
+- **POST /monitoring/health/check**
+  - summary: 手动触发健康检查
+  - auth: public
+  - params: none
+  - requestBody: yes
+  - responses: 200, 500
+- **POST /monitoring/health/reset**
+  - summary: 重置健康状态
+  - auth: public
+  - params: none
+  - requestBody: no
+  - responses: 200, 500
+- **GET /monitoring/health**
+  - summary: 获取健康检查状态
+  - auth: public
+  - params: none
+  - requestBody: no
+  - responses: 200, 500
+- **GET /monitoring/keys/stats**
+  - summary: 获取API密钥统计
+  - auth: public
+  - params: none
+  - requestBody: no
+  - responses: 200, 500
+- **GET /monitoring/metrics**
+  - summary: 获取详细监控指标
+  - auth: public
+  - params: none
+  - requestBody: no
+  - responses: 200, 500
+- **GET /monitoring/overview**
+  - summary: 获取监控概览
+  - auth: public
+  - params: none
+  - requestBody: no
+  - responses: 200, 500
+- **GET /monitoring/report**
+  - summary: 生成监控报告
+  - auth: public
+  - params: none
+  - requestBody: no
+  - responses: 200, 500
+- **POST /monitoring/reset**
+  - summary: 重置统计信息
+  - auth: public
+  - params: none
+  - requestBody: yes
+  - responses: 200, 400, 500
+
+### Public
+- **GET /public/settings**
+  - summary: 获取公共系统设置 (无需认证)
+  - auth: public
+  - params: query:category
+  - requestBody: no
+  - responses: 200, 500
+
+### Stats
+- **GET /stats/suggestions**
+  - summary: 获取智能建议
+  - auth: required
+  - params: query:windowDays
+  - requestBody: no
+  - responses: 200, 401, 500
+
+### Users
+- **DELETE /users/account**
+  - summary: 注销账户
+  - auth: required
+  - params: none
+  - requestBody: yes
+  - responses: 200, 400, 401, 404, 500
+- **GET /users/activity**
+  - summary: 获取用户活动日志
+  - auth: required
+  - params: query:page, query:limit
+  - requestBody: no
+  - responses: 200, 401, 500
+- **POST /users/avatar**
+  - summary: 上传头像
+  - auth: required
+  - params: none
+  - requestBody: yes
+  - responses: 200, 400, 401, 500
+- **PUT /users/password**
+  - summary: 修改密码
+  - auth: required
+  - params: none
+  - requestBody: yes
+  - responses: 200, 400, 401, 500
+- **GET /users/profile**
+  - summary: 获取当前用户信息
+  - auth: required
+  - params: none
+  - requestBody: no
+  - responses: 200, 401, 404, 500
+- **PUT /users/profile**
+  - summary: 更新用户资料
+  - auth: required
+  - params: none
+  - requestBody: yes
+  - responses: 200, 400, 401, 500
+- **GET /users/reminder-settings**
+  - summary: 获取提醒规则
+  - auth: required
+  - params: none
+  - requestBody: no
+  - responses: 200, 401, 404, 500
+- **PUT /users/reminder-settings**
+  - summary: 更新提醒规则
+  - auth: required
+  - params: none
+  - requestBody: yes
+  - responses: 200, 400, 401, 404, 500
+- **POST /users/send-inventory-report**
+  - summary: 发送物品清单报告
+  - auth: required
+  - params: none
+  - requestBody: yes
+  - responses: 200, 400, 401, 500
+- **GET /users/stats**
+  - summary: 获取用户统计信息
+  - auth: required
+  - params: none
+  - requestBody: no
+  - responses: 200, 401, 500
+
+## Stats
+- Total operations: 109
+- Total schemas: 30

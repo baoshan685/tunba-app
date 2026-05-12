@@ -1,4 +1,4 @@
-import { ItemStatus, Item, ItemFilter, ItemsResponse, ApiResponse, LoginRequest, LoginResponse, RegisterRequest } from '../models/ItemModel';
+import { ItemStatus, Item, ItemFilter, ItemsResponse, ApiResponse, LoginRequest, LoginResponse, RegisterRequest, UsageRecord } from '../models/ItemModel';
 import http from '@ohos.net.http';
 import { RequestOptions } from '../models/RequestOptions';
 import { HeaderOptions } from '../models/HeaderOptions';
@@ -51,17 +51,128 @@ export interface RefreshTokenRequest {
   refreshToken: string;
 }
 
+export interface SearchParams {
+  search: string;
+}
+
+// 分页参数接口
+export interface PaginationParams {
+  page: number;
+  limit: number;
+}
+
+// 位置相关接口
+export interface SubLocation {
+  id: string | number;
+  locationId: string | number;
+  name: string;
+  description?: string;
+  icon?: string;
+  color?: string;
+  sortOrder?: number;
+}
+
+export interface Location {
+  id?: string | number;
+  name: string;
+  description?: string;
+  icon?: string;
+  color?: string;
+  isDefault?: boolean;
+  sortOrder?: number;
+  itemCount?: number;
+  subLocations?: SubLocation[];
+  createdAt?: string;
+}
+
+export interface LocationCreateRequest {
+  name: string;
+  description?: string;
+  icon?: string;
+  color?: string;
+  isDefault?: boolean;
+}
+
+export interface LocationUpdateRequest {
+  name?: string;
+  description?: string;
+  icon?: string;
+  color?: string;
+  isDefault?: boolean;
+}
+
+export interface SubLocationCreateRequest {
+  name: string;
+  description?: string;
+  icon?: string;
+  color?: string;
+  sortOrder?: number;
+}
+
+export interface SubLocationUpdateRequest {
+  name?: string;
+  description?: string;
+  icon?: string;
+  color?: string;
+  sortOrder?: number;
+}
+
+export interface LocationAPI {
+  getLocations: (token?: string) => Promise<ApiResponse<Location[]>>;
+  createLocation: (location: LocationCreateRequest, token?: string) => Promise<ApiResponse<Location>>;
+  updateLocation: (id: string | number, location: LocationUpdateRequest, token?: string) => Promise<ApiResponse<Location>>;
+  deleteLocation: (id: string | number, token?: string) => Promise<ApiResponse<void>>;
+  // 子位置相关
+  getSubLocations: (locationId: string | number, token?: string) => Promise<ApiResponse<SubLocation[]>>;
+  createSubLocation: (locationId: string | number, subLocation: SubLocationCreateRequest, token?: string) => Promise<ApiResponse<SubLocation>>;
+  updateSubLocation: (id: string | number, subLocation: SubLocationUpdateRequest, token?: string) => Promise<ApiResponse<SubLocation>>;
+  deleteSubLocation: (id: string | number, token?: string) => Promise<ApiResponse<void>>;
+}
+
+// 使用记录相关接口
+export interface UsageRecordCreateRequest {
+  quantity: number;
+  notes?: string;
+  usedAt?: string;
+}
+
+export interface UsageRecordAPI {
+  getItemUsageRecords: (itemId: string, page?: number, limit?: number, token?: string) => Promise<ApiResponse<UsageRecord[]>>;
+  createUsageRecord: (itemId: string, record: UsageRecordCreateRequest, token?: string) => Promise<ApiResponse<UsageRecord>>;
+  getAllUsageRecords: (page?: number, limit?: number, token?: string) => Promise<ApiResponse<UsageRecord[]>>;
+}
+
 // 创建HTTP客户端
 const createHttpClient = () => {
   return http.createHttp();
 };
 
+// 将参数对象转换为查询字符串
+function buildQueryString(params?: Object): string {
+  if (!params) return '';
+  const entries = Object.entries(params as Record<string, Object>);
+  const queryParts: string[] = [];
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i];
+    const key = entry[0];
+    const value = entry[1];
+    if (value !== undefined && value !== null) {
+      queryParts.push(`${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`);
+    }
+  }
+  return queryParts.length > 0 ? `?${queryParts.join('&')}` : '';
+}
+
 // 通用请求函数
 async function request<T>(method: string, endpoint: string, data?: Object, token?: string): Promise<ApiResponse<T>> {
   const httpClient = createHttpClient();
-  const url = `${API_BASE_URL}${endpoint}`;
 
+  // 对于GET请求，将参数作为查询字符串附加到URL
   const httpMethod = getHttpMethod(method);
+  let url = `${API_BASE_URL}${endpoint}`;
+  if (data && httpMethod === http.RequestMethod.GET) {
+    url += buildQueryString(data);
+  }
 
   const header: HeaderOptions = {
     'Content-Type': 'application/json'
@@ -78,6 +189,7 @@ async function request<T>(method: string, endpoint: string, data?: Object, token
     readTimeout: APIConfig.TIMEOUT.REQUEST
   };
 
+  // 只有POST/PUT请求才使用extraData
   if (data && (httpMethod === http.RequestMethod.POST || httpMethod === http.RequestMethod.PUT)) {
     options.extraData = JSON.stringify(data);
   }
@@ -197,8 +309,9 @@ export class ItemsServiceImpl implements ItemsAPI {
   }
 
   searchItems(query: string, token?: string): Promise<ApiResponse<Object>> {
-    const endpoint = `/items/search?q=${encodeURIComponent(query)}`;
-    return request<Object>('GET', endpoint, undefined, token);
+    const endpoint = '/items';
+    const params: SearchParams = { search: query };
+    return request<Object>('GET', endpoint, params, token);
   }
 }
 
@@ -228,6 +341,72 @@ export class AuthServiceImpl implements AuthAPI {
   }
 }
 
+// 位置相关API实现
+export class LocationServiceImpl implements LocationAPI {
+  getLocations(token?: string): Promise<ApiResponse<Location[]>> {
+    const endpoint = APIConfig.ENDPOINTS.LOCATIONS;
+    return request<Location[]>('GET', endpoint, undefined, token);
+  }
+
+  createLocation(location: LocationCreateRequest, token?: string): Promise<ApiResponse<Location>> {
+    const endpoint = APIConfig.ENDPOINTS.LOCATIONS;
+    return request<Location>('POST', endpoint, location, token);
+  }
+
+  updateLocation(id: string | number, location: LocationUpdateRequest, token?: string): Promise<ApiResponse<Location>> {
+    const endpoint = `${APIConfig.ENDPOINTS.LOCATIONS}/${id}`;
+    return request<Location>('PUT', endpoint, location, token);
+  }
+
+  deleteLocation(id: string | number, token?: string): Promise<ApiResponse<void>> {
+    const endpoint = `${APIConfig.ENDPOINTS.LOCATIONS}/${id}`;
+    return request<void>('DELETE', endpoint, undefined, token);
+  }
+
+  // 子位置相关实现
+  getSubLocations(locationId: string | number, token?: string): Promise<ApiResponse<SubLocation[]>> {
+    const endpoint = `${APIConfig.ENDPOINTS.LOCATIONS}/${locationId}/sublocations`;
+    return request<SubLocation[]>('GET', endpoint, undefined, token);
+  }
+
+  createSubLocation(locationId: string | number, subLocation: SubLocationCreateRequest, token?: string): Promise<ApiResponse<SubLocation>> {
+    const endpoint = `${APIConfig.ENDPOINTS.LOCATIONS}/${locationId}/sublocations`;
+    return request<SubLocation>('POST', endpoint, subLocation, token);
+  }
+
+  updateSubLocation(id: string | number, subLocation: SubLocationUpdateRequest, token?: string): Promise<ApiResponse<SubLocation>> {
+    const endpoint = `${APIConfig.ENDPOINTS.LOCATIONS}/sublocations/${id}`;
+    return request<SubLocation>('PUT', endpoint, subLocation, token);
+  }
+
+  deleteSubLocation(id: string | number, token?: string): Promise<ApiResponse<void>> {
+    const endpoint = `${APIConfig.ENDPOINTS.LOCATIONS}/sublocations/${id}`;
+    return request<void>('DELETE', endpoint, undefined, token);
+  }
+}
+
+// 使用记录相关API实现
+export class UsageRecordServiceImpl implements UsageRecordAPI {
+  getItemUsageRecords(itemId: string, page: number = 1, limit: number = 50, token?: string): Promise<ApiResponse<UsageRecord[]>> {
+    const endpoint = `/items/${itemId}/usage`;
+    const params: PaginationParams = { page: page, limit: limit };
+    return request<UsageRecord[]>('GET', endpoint, params, token);
+  }
+
+  createUsageRecord(itemId: string, record: UsageRecordCreateRequest, token?: string): Promise<ApiResponse<UsageRecord>> {
+    const endpoint = `/items/${itemId}/usage`;
+    return request<UsageRecord>('POST', endpoint, record, token);
+  }
+
+  getAllUsageRecords(page: number = 1, limit: number = 50, token?: string): Promise<ApiResponse<UsageRecord[]>> {
+    const endpoint = '/items/usage/all';
+    const params: PaginationParams = { page: page, limit: limit };
+    return request<UsageRecord[]>('GET', endpoint, params, token);
+  }
+}
+
 // 导出API实例
 export const itemsAPI = new ItemsServiceImpl();
 export const authAPI = new AuthServiceImpl();
+export const locationAPI = new LocationServiceImpl();
+export const usageRecordAPI = new UsageRecordServiceImpl();

@@ -18,12 +18,9 @@ interface Endpoints {
   USER_PROFILE: string;
   USER_UPDATE: string;
   ITEMS: string;
-  ITEM_CREATE: string;
-  ITEM_UPDATE: string;
-  ITEM_DELETE: string;
-  ITEM_DETAIL: string;
   CATEGORIES: string;
-  STATISTICS: string;
+  LOCATIONS: string;
+  STATS_OVERVIEW: string;
 }
 
 interface Timeout {
@@ -46,11 +43,11 @@ interface Upload {
 export class APIConfig {
   // 生产环境配置
   private static readonly PRODUCTION_BASE_URL = 'https://www.bietun.cn';
-  private static readonly PRODUCTION_API_BASE_URL = `${APIConfig.PRODUCTION_BASE_URL}/api`;
+  private static readonly PRODUCTION_API_BASE_URL = `${APIConfig.PRODUCTION_BASE_URL}/api/v1`;
 
   // 开发环境配置
-  private static readonly DEVELOPMENT_BASE_URL = 'https://www.bietun.cn';
-  private static readonly DEVELOPMENT_API_BASE_URL = `${APIConfig.DEVELOPMENT_BASE_URL}/api`;
+  private static readonly DEVELOPMENT_BASE_URL = 'http://211.159.179.141:3001';
+  private static readonly DEVELOPMENT_API_BASE_URL = `${APIConfig.DEVELOPMENT_BASE_URL}/api/v1`;
 
   // 环境配置
   private static readonly IS_PRODUCTION = true; // 设置为生产环境，因为开发环境无法连接
@@ -92,16 +89,15 @@ export class APIConfig {
 
     // 物品管理API
     ITEMS: '/items',
-    ITEM_CREATE: '/items/create',
-    ITEM_UPDATE: '/items/update',
-    ITEM_DELETE: '/items/delete',
-    ITEM_DETAIL: '/items/detail',
 
     // 分类管理API
     CATEGORIES: '/categories',
 
+    // 位置管理API
+    LOCATIONS: '/locations',
+
     // 统计API
-    STATISTICS: '/statistics',
+    STATS_OVERVIEW: '/items/stats/overview',
   };
 
   // 请求头配置
@@ -115,6 +111,7 @@ export class APIConfig {
   static getAuthHeaders(token: string): Record<string, string> {
     const headers: Record<string, string> = {};
     headers['Content-Type'] = 'application/json';
+    headers['Accept'] = 'application/json';
     headers['Authorization'] = `Bearer ${token}`;
     return headers;
   }
@@ -122,6 +119,7 @@ export class APIConfig {
   // 获取文件上传的请求头
   static getUploadHeaders(token: string): Record<string, string> {
     const headers: Record<string, string> = {};
+    headers['Accept'] = 'application/json';
     headers['Authorization'] = `Bearer ${token}`;
     return headers;
   }
@@ -142,7 +140,7 @@ export class APIConfig {
   // 文件上传配置
   static UPLOAD: Upload = {
     MAX_FILE_SIZE: 10 * 1024 * 1024, // 10MB
-    ALLOWED_TYPES: ['image/jpeg', 'image/png', 'image/jpg'],
+    ALLOWED_TYPES: ['image/jpeg', 'image/png', 'image/jpg', 'image/gif', 'image/webp'],
     IMAGE_QUALITY: 0.8,
   };
 }

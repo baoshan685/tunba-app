@@ -7,6 +7,7 @@ import { SimpleMediaFileReader } from './SimpleMediaFileReader';
 import { MediaFileReader } from './MediaFileReader';
 import { HarmonyMediaReader } from './HarmonyMediaReader';
 import { OpenHarmonyMediaReader } from './OpenHarmonyMediaReader';
+import { SimplePhotoReader } from './SimplePhotoReader';
 
 /**
  * 图片信息接口
@@ -33,38 +34,41 @@ export class FileUtils {
     try {
       console.log(`尝试读取文件: ${filePath}`);
 
-      // 优先使用OpenHarmonyMediaReader处理OpenHarmony媒体文件
+      // 优先使用 SimplePhotoReader 处理 OpenHarmony 媒体文件
       if ((filePath.startsWith('file://media/') || filePath.startsWith('media/')) && context) {
-        console.log(`使用OpenHarmonyMediaReader读取OpenHarmony媒体文件: ${filePath}`);
+        console.log(`使用 SimplePhotoReader 读取 OpenHarmony 媒体文件: ${filePath}`);
         try {
-          // 验证URI格式
-          const isValidUri = OpenHarmonyMediaReader.isSupportedMediaUri(filePath);
-          if (!isValidUri) {
-            throw new Error(`无效的媒体URI格式: ${filePath}`);
-          }
+          return await SimplePhotoReader.readPhoto(filePath, context);
+        } catch (simpleError) {
+          console.warn(`SimplePhotoReader 失败，回退到 OpenHarmonyMediaReader: ${(simpleError as Error).message || simpleError}`);
 
-          return await OpenHarmonyMediaReader.readMediaFile(filePath, context);
-        } catch (harmonyError) {
-          console.warn(`OpenHarmonyMediaReader失败，回退到HarmonyMediaReader: ${(harmonyError as Error).message || harmonyError}`);
-
-          // 回退到HarmonyMediaReader
+          // 回退到 OpenHarmonyMediaReader
           try {
-            return await HarmonyMediaReader.readImageAsArrayBuffer(filePath, context);
+            // 验证URI格式
+            const isValidUri = OpenHarmonyMediaReader.isSupportedMediaUri(filePath);
+            if (!isValidUri) {
+              throw new Error(`无效的媒体URI格式: ${filePath}`);
+            }
+
+            return await OpenHarmonyMediaReader.readMediaFile(filePath, context);
           } catch (harmonyError) {
-            console.warn(`HarmonyMediaReader也失败，回退到MediaFileReader: ${(harmonyError as Error).message || harmonyError}`);
-
-            // 回退到MediaFileReader
+            console.warn(`OpenHarmonyMediaReader失败，回退到HarmonyMediaReader: ${(harmonyError as Error).message || harmonyError}`);
             try {
-              return await MediaFileReader.readMediaFile(filePath, context);
-            } catch (mediaError) {
-              console.warn(`MediaFileReader也失败，回退到SimpleMediaFileReader: ${(mediaError as Error).message || mediaError}`);
-
-              // 回退到SimpleMediaFileReader
+              return await HarmonyMediaReader.readImageAsArrayBuffer(filePath, context);
+            } catch (harmonyMediaError) {
+              console.warn(`HarmonyMediaReader也失败，回退到MediaFileReader: ${(harmonyMediaError as Error).message || harmonyMediaError}`);
+              // 回退到MediaFileReader
               try {
-                return await SimpleMediaFileReader.readMediaFile(filePath);
-              } catch (simpleError) {
-                console.warn(`SimpleMediaFileReader也失败，回退到文件系统读取: ${(simpleError as Error).message || simpleError}`);
-                return await FileUtils.fallbackToFileSystem(filePath);
+                return await MediaFileReader.readMediaFile(filePath, context);
+              } catch (mediaError) {
+                console.warn(`MediaFileReader也失败，回退到SimpleMediaFileReader: ${(mediaError as Error).message || mediaError}`);
+                // 回退到SimpleMediaFileReader
+                try {
+                  return await SimpleMediaFileReader.readMediaFile(filePath);
+                } catch (simpleError) {
+                  console.warn(`SimpleMediaFileReader也失败，回退到文件系统读取: ${(simpleError as Error).message || simpleError}`);
+                  return await FileUtils.fallbackToFileSystem(filePath);
+                }
               }
             }
           }
@@ -213,7 +217,7 @@ export class FileUtils {
       console.log(`验证图片类型: ${filePath}`);
       
       // 首先通过文件扩展名进行快速验证
-      const supportedExtensions = ['.jpg', '.jpeg', '.png', '.webp'];
+      const supportedExtensions = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
       const fileExtension = filePath.toLowerCase().substring(filePath.lastIndexOf('.'));
       console.log(`文件扩展名: ${fileExtension}`);
       
@@ -223,7 +227,7 @@ export class FileUtils {
       }
 
       // 对于特殊协议的URI，跳过文件系统验证
-      if (filePath.startsWith('datashare://') || filePath.startsWith('media/')) {
+      if (filePath.startsWith('datashare://') || filePath.startsWith('media/') || filePath.startsWith('file://media/')) {
         console.log('特殊URI格式，跳过文件系统验证，仅基于扩展名判断');
         return true;
       }
@@ -274,7 +278,7 @@ export class FileUtils {
    */
   static isFileSizeExceeded(filePath: string, maxSize: number = 10 * 1024 * 1024): boolean {
     // 对于特殊URI格式，跳过文件大小验证
-    if (filePath.startsWith('datashare://') || filePath.startsWith('media/')) {
+    if (filePath.startsWith('datashare://') || filePath.startsWith('media/') || filePath.startsWith('file://media/')) {
       console.log('特殊URI格式，跳过文件大小验证');
       return false;
     }
@@ -297,7 +301,12 @@ export class FileUtils {
   static extractFilePathFromUri(uri: string): string {
     console.log(`提取文件路径: ${uri}`);
 
-    if (uri.startsWith('file://')) {
+    if (uri.startsWith('file://media/')) {
+      // HarmonyOS 媒体库 URI，保持完整 URI
+      // image.createImageSource() 和 fs.open() 需要完整的 file://media/... 格式
+      console.log(`file://media/ 媒体库URI，保持原始URI: ${uri}`);
+      return uri;
+    } else if (uri.startsWith('file://')) {
       const path = uri.substring(7);
       console.log(`file:// 协议，提取路径: ${path}`);
       return path;
@@ -310,10 +319,11 @@ export class FileUtils {
       console.log(`external:// 协议，转换路径: ${path}`);
       return path;
     } else if (uri.startsWith('media/')) {
-      // HarmonyOS相册选择器返回的媒体库路径
-      // 对于media/开头的路径，直接返回原始URI，让readFileAsArrayBuffer处理
-      console.log(`media/ 路径，保持原始URI用于特殊处理: ${uri}`);
-      return uri;
+      // HarmonyOS相册选择器返回的媒体库路径（无 file:// 前缀）
+      // 补全为完整的 file://media/ 格式
+      const fullUri = `file://${uri}`;
+      console.log(`media/ 路径，补全为完整URI: ${fullUri}`);
+      return fullUri;
     } else if (uri.startsWith('datashare://')) {
       // HarmonyOS数据共享URI，直接返回原始URI用于后续处理
       console.log(`datashare:// 协议，保持原始URI: ${uri}`);

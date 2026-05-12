@@ -1,5 +1,5 @@
 import { AppIconConstants } from '../common/AppIconConstants';
-import { AppColors, AppSpacing, AppRadius, AppFontSize, AppShadow } from '../common/AppDesignSystem';
+import { AppColors, AppSpacing } from '../common/AppDesignSystem';
 import { navigationManager, TabChangeData } from '../common/NavigationManager';
 import { eventBus } from '../common/EventBus';
 
@@ -8,6 +8,7 @@ interface TabItem {
   activeIcon: Resource;
   label: string;
   route: string;
+  id: string;
 }
 
 @Component
@@ -16,7 +17,9 @@ export struct TabBar {
   @State private clickedIndex: number = -1;
 
   aboutToAppear() {
+    console.log('TabBar: aboutToAppear - 组件即将渲染');
     this.currentIndex = navigationManager.getCurrentIndex();
+    console.log('TabBar: 当前索引 =', this.currentIndex);
     eventBus.on('tabIndexChanged', this.handleTabChange);
     navigationManager.updateCurrentIndexFromRoute();
   }
@@ -38,110 +41,93 @@ export struct TabBar {
     Row() {
       ForEach(this.getTabItems(), (item: TabItem, index: number) => {
         Column() {
-          // 图标容器
-          Stack() {
-            // 活跃状态背景圆
-            if (this.currentIndex === index) {
-              Circle()
-                .width(48)
-                .height(48)
-                .fill(AppColors.PRIMARY + '15')
-            }
-
-            // 图标
-            Image(this.currentIndex === index ? item.activeIcon : item.icon)
-              .width(24)
-              .height(24)
-              .objectFit(ImageFit.Contain)
-          }
-          .width(48)
-          .height(48)
-          .alignContent(Alignment.Center)
-          .margin({ bottom: 4 })
-          .scale({
-            x: this.clickedIndex === index ? 0.9 : 1,
-            y: this.clickedIndex === index ? 0.9 : 1
-          })
-          .animation({
-            duration: 200,
-            curve: Curve.EaseInOut
-          });
+          Image(this.currentIndex === index ? item.activeIcon : item.icon)
+            .width(24)
+            .height(24)
+            .objectFit(ImageFit.Contain)
+            .margin({ bottom: 4 })
+            .scale({
+              x: this.clickedIndex === index ? 0.9 : 1,
+              y: this.clickedIndex === index ? 0.9 : 1
+            })
+            .animation({
+              duration: 150,
+              curve: Curve.EaseInOut
+            });
 
           Text(item.label)
             .fontSize(10)
             .fontColor(this.currentIndex === index ? AppColors.PRIMARY : AppColors.TEXT_SECONDARY)
             .fontWeight(this.currentIndex === index ? FontWeight.Medium : FontWeight.Normal)
-            .maxLines(1)
-            .opacity(this.clickedIndex === index ? 0.7 : 1)
-            .animation({
-              duration: 200,
-              curve: Curve.EaseInOut
-            });
+            .maxLines(1);
         }
         .layoutWeight(1)
-        .padding({ top: 8, bottom: 12 })
+        .height('100%')
         .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
         .onClick(() => {
+          console.log('TabBar: onClick 被触发，索引:', index);
           this.navigateToPage(index);
           this.clickedIndex = index;
-          Promise.resolve().then(() => {
+          setTimeout(() => {
             this.clickedIndex = -1;
-          });
+          }, 150);
         });
-      });
+      }, (item: TabItem, index: number) => item.id);
     }
     .width('100%')
-    .height(65)
+    .height(68)
+    .padding({ top: 8, bottom: 8 })
     .backgroundColor(AppColors.BG_PRIMARY)
     .border({
       width: { top: 0.5 },
       color: AppColors.BORDER_LIGHT
     })
-    .shadow({
-      radius: 12,
-      color: AppColors.SHADOW_BASE,
-      offsetX: 0,
-      offsetY: -2
-    })
-    .justifyContent(FlexAlign.SpaceAround);
+    .justifyContent(FlexAlign.SpaceEvenly);
   }
 
   private async navigateToPage(index: number) {
+    console.log('TabBar: 点击Tab按钮，索引:', index, '当前索引:', this.currentIndex);
     const success = await navigationManager.navigateToTab(index);
     if (!success) {
       console.error('TabBar导航失败，索引:', index);
+    } else {
+      console.log('TabBar导航成功，索引:', index);
     }
   }
 
-  private getTabItems() {
-    const tabs = navigationManager.getTabItems();
-    // 使用新的图标资源
+  private getTabItems(): TabItem[] {
     return [
       {
+        id: 'home',
         icon: AppIconConstants.TAB_HOME,
         activeIcon: AppIconConstants.TAB_HOME_ACTIVE,
         label: '首页',
         route: 'pages/Index'
       },
       {
+        id: 'items',
         icon: AppIconConstants.TAB_ITEMS,
         activeIcon: AppIconConstants.TAB_ITEMS_ACTIVE,
         label: '物品',
         route: 'pages/ItemList'
       },
       {
+        id: 'add',
         icon: AppIconConstants.TAB_ADD,
         activeIcon: AppIconConstants.TAB_ADD_ACTIVE,
         label: '添加',
         route: 'pages/AddItem'
       },
       {
+        id: 'stats',
         icon: AppIconConstants.TAB_STATS,
         activeIcon: AppIconConstants.TAB_STATS_ACTIVE,
         label: '统计',
         route: 'pages/Statistics'
       },
       {
+        id: 'profile',
         icon: AppIconConstants.TAB_PROFILE,
         activeIcon: AppIconConstants.TAB_PROFILE_ACTIVE,
         label: '我的',

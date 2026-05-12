@@ -10,6 +10,27 @@ import { FileUtils, UploadProgressCallback } from './FileUtils';
 export class HttpUtils {
 
   /**
+   * MIME类型映射表
+   */
+  private static readonly MIME_TYPES: Record<string, string> = {
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.png': 'image/png',
+    '.gif': 'image/gif',
+    '.webp': 'image/webp'
+  };
+
+  /**
+   * 根据文件扩展名获取MIME类型
+   * @param filePath 文件路径
+   * @returns MIME类型
+   */
+  private static getMimeType(filePath: string): string {
+    const extension = filePath.toLowerCase().substring(filePath.lastIndexOf('.'));
+    return HttpUtils.MIME_TYPES[extension] || 'image/jpeg';
+  }
+
+  /**
    * 上传文件
    * @param url 上传URL
    * @param filePath 文件路径
@@ -39,11 +60,13 @@ export class HttpUtils {
 
       // 读取文件
       const imageBuffer = await FileUtils.readFileAsArrayBuffer(filePath, context);
-      const fileName = FileUtils.generateUniqueFileName('image.jpg');
+      const mimeType = HttpUtils.getMimeType(filePath);
+      const extension = filePath.toLowerCase().substring(filePath.lastIndexOf('.'));
+      const fileName = FileUtils.generateUniqueFileName(`image${extension}`);
 
       // 创建multipart数据
       const boundary = HttpUtils.generateBoundary();
-      const formData = HttpUtils.createFormData(imageBuffer, fileName, fieldName, boundary);
+      const formData = HttpUtils.createFormData(imageBuffer, fileName, fieldName, boundary, mimeType);
 
       // 设置请求头
       const uploadHeaders: Record<string, string> = {};
@@ -117,12 +140,14 @@ export class HttpUtils {
         }
 
         const imageBuffer = await FileUtils.readFileAsArrayBuffer(filePath, context);
-        const fileName = FileUtils.generateUniqueFileName(`image_${i}.jpg`);
+        const mimeType = HttpUtils.getMimeType(filePath);
+        const extension = filePath.toLowerCase().substring(filePath.lastIndexOf('.'));
+        const fileName = FileUtils.generateUniqueFileName(`image_${i}${extension}`);
 
         // 添加文件到FormData
         formData += `--${boundary}\r\n`;
         formData += `Content-Disposition: form-data; name="${fieldName}[${i}]"; filename="${fileName}"\r\n`;
-        formData += 'Content-Type: image/jpeg\r\n\r\n';
+        formData += `Content-Type: ${mimeType}\r\n\r\n`;
 
         // 注意：这里简化处理，实际应该使用二进制数据
         const uint8Array = new Uint8Array(imageBuffer);
@@ -258,34 +283,63 @@ export class HttpUtils {
   }
 
   /**
-   * 创建FormData
+   * 将字符串转换为 Uint8Array
+   * @param str 字符串
+   * @returns Uint8Array
+   */
+  private static stringToUint8Array(str: string): Uint8Array {
+    const arr: number[] = [];
+    for (let i = 0; i < str.length; i++) {
+      arr.push(str.charCodeAt(i) & 0xFF);
+    }
+    return new Uint8Array(arr);
+  }
+
+  /**
+   * 合并多个 Uint8Array
+   * @param arrays Uint8Array 数组
+   * @returns 合并后的 ArrayBuffer
+   */
+  private static concatArrayBuffers(arrays: Uint8Array[]): ArrayBuffer {
+    let totalLength = 0;
+    for (const arr of arrays) {
+      totalLength += arr.length;
+    }
+    const result = new Uint8Array(totalLength);
+    let offset = 0;
+    for (const arr of arrays) {
+      result.set(arr, offset);
+      offset += arr.length;
+    }
+    return result.buffer;
+  }
+
+  /**
+   * 创建FormData（二进制安全版）
    * @param imageBuffer 图片数据
    * @param fileName 文件名
    * @param fieldName 字段名
    * @param boundary 边界
-   * @returns FormData字符串
+   * @param mimeType MIME类型
+   * @returns ArrayBuffer 格式的 multipart form data
    */
   private static createFormData(
     imageBuffer: ArrayBuffer,
     fileName: string,
     fieldName: string,
-    boundary: string
-  ): string {
-    let formData = '';
+    boundary: string,
+    mimeType: string = 'image/jpeg'
+  ): ArrayBuffer {
+    // 构建 multipart 头部和尾部（纯文本部分）
+    const header = `--${boundary}\r\nContent-Disposition: form-data; name="${fieldName}"; filename="${fileName}"\r\nContent-Type: ${mimeType}\r\n\r\n`;
+    const footer = `\r\n--${boundary}--\r\n`;
 
-    formData += `--${boundary}\r\n`;
-    formData += `Content-Disposition: form-data; name="${fieldName}"; filename="${fileName}"\r\n`;
-    formData += 'Content-Type: image/jpeg\r\n\r\n';
+    // 转换为 Uint8Array 并拼接，保证二进制数据完整性
+    const headerBytes = HttpUtils.stringToUint8Array(header);
+    const imageBytes = new Uint8Array(imageBuffer);
+    const footerBytes = HttpUtils.stringToUint8Array(footer);
 
-    // 将ArrayBuffer转换为字符串
-    const uint8Array = new Uint8Array(imageBuffer);
-    for (let i = 0; i < uint8Array.length; i++) {
-      formData += String.fromCharCode(uint8Array[i]);
-    }
-
-    formData += `\r\n--${boundary}--\r\n`;
-
-    return formData;
+    return HttpUtils.concatArrayBuffers([headerBytes, imageBytes, footerBytes]);
   }
 
   /**

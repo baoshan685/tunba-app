@@ -46,33 +46,23 @@ export class AuthStore {
 
     try {
       console.log('AuthStore: 开始登录，凭据:', { email: credentials.email, password: '***' });
-      
+
       const response = await authAPI.login(credentials);
       console.log('AuthStore: API响应状态:', response.success);
-      console.log('AuthStore: API响应数据:', response.data);
+      console.log('AuthStore: API响应数据类型:', typeof response.data);
+      console.log('AuthStore: API响应原始数据:', JSON.stringify(response.data));
 
       if (!response.success || !response.data) {
         throw new Error('登录响应格式错误');
       }
 
-      const responseData = response.data as Object;
-      const loginResponse = responseData as LoginResponse;
+      const loginData = response.data;
+      const token = loginData.token;
+      const refreshToken = loginData.refreshToken;
+      const userInfo = loginData.user;
 
-      // 确保数据完整性
-      const user = loginResponse.user;
-      const token = loginResponse.token;
-      const refreshToken = loginResponse.refreshToken;
-
-      console.log('AuthStore: 登录成功，用户信息:', user);
+      console.log('AuthStore: 提取的用户数据:', userInfo);
       console.log('AuthStore: Token长度:', token ? token.length : 0);
-      console.log('AuthStore: 用户对象类型:', typeof user);
-      console.log('AuthStore: 用户对象键:', user ? '已设置' : '未设置');
-
-      // 验证用户数据完整性
-      if (!user || !user.id || !user.username || !user.email) {
-        console.error('AuthStore: 用户数据不完整:', user);
-        throw new Error('用户数据不完整');
-      }
 
       // 验证token
       if (!token || token.length < 10) {
@@ -80,20 +70,40 @@ export class AuthStore {
         throw new Error('认证令牌无效');
       }
 
+      // 标准化用户数据
+      const user = userInfo ? this.normalizeUserDataFromLogin(userInfo) : null;
+
+      if (!user) {
+        console.error('AuthStore: 无法解析用户数据');
+        throw new Error('用户数据格式错误');
+      }
+
+      // 验证用户数据完整性（放宽验证条件）
+      if (!user.email) {
+        console.error('AuthStore: 用户数据缺少email:', user);
+        throw new Error('用户数据不完整，缺少email');
+      }
+
       this.user = user;
       this.token = token;
-      this.refreshToken = refreshToken;
+      this.refreshToken = refreshToken ?? null;
 
-      console.log('AuthStore: 用户信息已设置到内存状态');
+      console.log('AuthStore: 用户信息已设置到内存状态:', {
+        id: user.id,
+        username: user.username,
+        email: user.email
+      });
 
-      // 保存到本地存储（使用与AuthAPIService一致的键名）
+      // 保存到本地存储
       await this.storageService.putObject('user_info', user);
       await this.storageService.put('auth_token', token);
-      await this.storageService.put('refresh_token', refreshToken);
+      if (refreshToken) {
+        await this.storageService.put('refresh_token', refreshToken);
+      }
 
       console.log('AuthStore: 用户信息已保存到本地存储');
       console.log('AuthStore: 登录流程完成，当前认证状态:', this.isAuthenticated());
-      
+
       this.loading = false;
     } catch (error) {
       this.error = '登录失败';
@@ -142,10 +152,20 @@ export class AuthStore {
       const token = await this.storageService.get('auth_token');
       const refreshToken = await this.storageService.get('refresh_token');
 
-      console.log('AuthStore: 尝试恢复会话，本地用户信息:', user);
+      console.log('AuthStore: 尝试恢复会话');
+      console.log('AuthStore: 本地用户信息存在:', !!user);
       console.log('AuthStore: 本地Token存在:', !!token);
+      console.log('AuthStore: 本地用户信息:', user ? JSON.stringify(user) : 'null');
 
       if (user && token) {
+        // 验证用户数据完整性
+        const isValidUser = user && (user.email || user.username);
+        if (!isValidUser) {
+          console.warn('AuthStore: 本地用户数据不完整，清除状态');
+          await this.logout();
+          throw new Error('本地用户数据不完整');
+        }
+
         // 先设置基本状态
         this.user = user;
         this.token = token;
@@ -191,24 +211,113 @@ export class AuthStore {
 
   // 获取当前用户信息
   async getCurrentUser(): Promise<void> {
-    if (!this.token) return;
+    if (!this.token) {
+      console.error('AuthStore: Token不存在，无法获取用户信息');
+      return;
+    }
 
     try {
+      console.log('AuthStore: 开始获取当前用户信息，token长度:', this.token.length);
       const response = await authAPI.getCurrentUser(this.token);
-      const userData = (response.data as Object) as User;
 
-      console.log('AuthStore: 获取到最新用户信息:', userData);
+      console.log('AuthStore: API响应状态:', response.success);
+      console.log('AuthStore: API响应数据类型:', typeof response.data);
+      console.log('AuthStore: API响应原始数据:', JSON.stringify(response.data));
 
-      this.user = userData;
+      // 处理不同的响应格式
+      let userData: User | null = null;
 
-      // 更新本地存储
-      await this.storageService.putObject('user_info', this.user);
-      console.log('AuthStore: 用户信息已更新到本地存储');
+      if (response.success && response.data) {
+        const responseData = response.data as Record<string, Object>;
+
+        // 检查数据是否直接包含用户信息
+        if (responseData.id || responseData.username || responseData.email) {
+          userData = this.normalizeUserData(responseData);
+        }
+        // 检查是否包含 user 字段
+        else if (responseData.user) {
+          userData = this.normalizeUserData(responseData.user as Record<string, Object>);
+        }
+      }
+
+      if (userData) {
+        this.user = userData;
+        console.log('AuthStore: 用户信息已更新:', {
+          id: userData.id,
+          username: userData.username,
+          email: userData.email
+        });
+
+        // 更新本地存储
+        await this.storageService.putObject('user_info', this.user);
+        console.log('AuthStore: 用户信息已更新到本地存储');
+      } else {
+        console.error('AuthStore: 无法解析用户数据，响应格式:', response.data);
+        throw new Error('用户数据格式错误');
+      }
     } catch (error) {
-      console.error('获取用户信息失败:', error);
+      console.error('AuthStore: 获取用户信息失败:', error);
       // token可能已过期，尝试刷新
       await this.refreshTokenSession();
+      throw error instanceof Error ? error : new Error('获取用户信息失败');
     }
+  }
+
+  // 标准化用户数据，确保字段类型正确
+  private normalizeUserData(data: Record<string, Object>): User {
+    console.log('AuthStore: 标准化用户数据，原始数据:', data);
+
+    // 辅助函数：安全地将值转换为字符串
+    const asString = (value: Object | undefined): string => {
+      if (value === undefined || value === null) return '';
+      if (typeof value === 'string') return value;
+      if (typeof value === 'number') return String(value);
+      return '';
+    };
+
+    // 辅助函数：安全地将值转换为数字
+    const asNumber = (value: Object | undefined): number => {
+      if (value === undefined || value === null) return 0;
+      if (typeof value === 'number') return value;
+      if (typeof value === 'string') {
+        const num = parseInt(value, 10);
+        return isNaN(num) ? 0 : num;
+      }
+      return 0;
+    };
+
+    return {
+      id: asNumber(data.id || data._id),
+      username: String(data.username || data.nickname || data.email || '未知用户'),
+      email: String(data.email || ''),
+      avatar: data.avatar as string | undefined,
+      isActive: data.isActive !== undefined ? Boolean(data.isActive) : true,
+      lastLoginAt: data.lastLoginAt as string | undefined,
+      role: (data.role as 'user' | 'admin') || 'user',
+      createdAt: data.createdAt as string | undefined,
+      updatedAt: data.updatedAt as string | undefined,
+      phone: data.phone as string | undefined,
+      nickname: data.nickname as string | undefined
+    };
+  }
+
+  // 从登录响应标准化用户数据（User类型）
+  private normalizeUserDataFromLogin(data: User): User {
+    console.log('AuthStore: 标准化登录用户数据，原始数据:', data);
+
+    return {
+      id: data.id,
+      username: data.username || data.nickname || data.email || '未知用户',
+      email: data.email || '',
+      avatar: data.avatar,
+      isActive: data.isActive !== undefined ? data.isActive : true,
+      lastLoginAt: data.lastLoginAt,
+      role: data.role || 'user',
+      createdAt: data.createdAt,
+      updatedAt: data.updatedAt,
+      phone: data.phone,
+      nickname: data.nickname
+    };
   }
 
   // 刷新token

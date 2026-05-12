@@ -49,10 +49,10 @@ export interface AIRecognitionConfig {
 
 // 生产环境配置
 const PRODUCTION_CONFIG: AIRecognitionConfig = {
-  apiBaseUrl: 'https://www.bietun.cn/api',
+  apiBaseUrl: 'https://www.bietun.cn/api/v1',
   endpoints: {
     recognizeItem: '/ai/recognize',        // 通用商品识别（多商品）
-    recognizeOrder: '/ai/photo-recognize',  // 简化商品识别（单商品）
+    recognizeOrder: '/ai/photo-recognize',  // 订单识别（购物小票、订单截图）
     recognizeMultiOrder: '/ai/multi-recognize', // 多商品订单识别
     recognizePhysical: '/ai/physical-recognize', // 实物商品识别
     status: '/ai/status'
@@ -75,10 +75,10 @@ const PRODUCTION_CONFIG: AIRecognitionConfig = {
 
 // 开发环境配置
 const DEVELOPMENT_CONFIG: AIRecognitionConfig = {
-  apiBaseUrl: 'https://www.bietun.cn/api',
+  apiBaseUrl: 'https://www.bietun.cn/api/v1',
   endpoints: {
     recognizeItem: '/ai/recognize',        // 通用商品识别（多商品）
-    recognizeOrder: '/ai/photo-recognize',  // 简化商品识别（单商品）
+    recognizeOrder: '/ai/photo-recognize',  // 订单识别（购物小票、订单截图）
     recognizeMultiOrder: '/ai/multi-recognize', // 多商品订单识别
     recognizePhysical: '/ai/physical-recognize', // 实物商品识别
     status: '/ai/status'
@@ -134,7 +134,8 @@ export function getAIRecognitionUrl(endpoint: string): string {
  */
 export function getAIRecognitionHeaders(token: string, isUpload: boolean = false): Record<string, string> {
   const headers: Record<string, string> = {
-    'Authorization': `Bearer ${token}`
+    'Authorization': `Bearer ${token}`,
+    'Accept': 'application/json'
   };
   
   if (!isUpload) {
@@ -188,8 +189,9 @@ export interface AIOrderRecognitionResponse {
  */
 interface AIServiceStatus {
   available: boolean;
-  status: string;
+  status?: string;
   message?: string;
+  error?: string;
 }
 
 /**
@@ -206,7 +208,8 @@ interface AIModelsStatus {
  */
 interface AIStatusData {
   aiService: AIServiceStatus;
-  models: AIModelsStatus;
+  models?: AIModelsStatus;
+  lastCheck?: string;
 }
 
 /**
@@ -220,21 +223,40 @@ export interface AIStatusResponse {
 
 /**
  * AI物品接口
+ * 对应 /api/v1/ai/physical-recognize 和 /ai/recognize 接口返回
  */
 export interface AIItem {
   name: string;
   brand?: string;
   category?: string;
+  subCategory?: string;
   quantity?: number;
   unit?: string;
   price?: number;
+  suggestedPrice?: number;
+  productionDate?: string;
+  shelfLife?: number;
+  shelfLifeUnit?: string;
+  expiryDate?: string;
+  location?: string;
+  consumptionRate?: AIConsumptionRate;
   confidence: number;
   description?: string;
   attributes?: Record<string, Object>;
 }
 
 /**
+ * 消耗速度接口
+ */
+export interface AIConsumptionRate {
+  quantity: number;
+  unit: string;
+  period: string;
+}
+
+/**
  * AI订单物品接口
+ * 对应 /api/v1/ai/photo-recognize 接口返回
  */
 export interface AIOrderItem {
   name: string;
@@ -243,6 +265,11 @@ export interface AIOrderItem {
   quantity: number;
   unit: string;
   price?: number;
+  purchaseDate?: string;
+  productionDate?: string;
+  expiryDate?: string;
+  shelfLife?: number;
+  shelfLifeUnit?: string;
   confidence: number;
   description?: string;
   attributes?: Record<string, Object>;

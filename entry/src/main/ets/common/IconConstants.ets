@@ -45,6 +45,7 @@ export class IconConstants {
   static readonly ICON_CANCEL = AppIconConstants.ICON_BACK;
   static readonly ICON_CHECK = AppIconConstants.TAB_ADD;
   static readonly ICON_CLOSE = AppIconConstants.ICON_BACK;
+  static readonly ICON_ERROR = AppIconConstants.REMINDER_DELETE;
 
   // ========== 添加页面图标 ==========
   static readonly ICON_GALLERY = AppIconConstants.ADD_PHOTO;
@@ -100,6 +101,7 @@ export class IconConstants {
   static readonly USER_PROFILE = AppIconConstants.TAB_HOME;
   static readonly USER_AVATAR = AppIconConstants.ICON_AVATAR;
   static readonly ICON_USER = AppIconConstants.TAB_PROFILE;
+  static readonly ICON_PASSWORD = AppIconConstants.ICON_PASSWORD;
 
   // ========== 获取分类图标（兼容方法）==========
   static getCategoryIcon(category: string): Resource {

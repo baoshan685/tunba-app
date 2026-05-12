@@ -2,7 +2,7 @@ import { Item, ItemStatus, ConsumptionRate } from '../models/ItemModel';
 import { STATUS_OPTIONS, StatusOption } from '../utils/Constants';
 import { formatRelativeTime, formatQuantity } from '../utils/DateUtils';
 import { StyleConstants } from '../common/StyleConstants';
-import { ModernIconConstants } from "../common/ModernIconConstants";
+import { AppIconConstants } from "../common/AppIconConstants";
 import { CompatibleIcon } from "./CompatibleIcon";
 import { StatusIcon, CategoryIcon, Icon } from './IconComponents';
 import { UICard } from './UIComponents';

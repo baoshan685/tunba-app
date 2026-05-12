@@ -4,7 +4,7 @@
  */
 
 import { StyleConstants } from '../common/StyleConstants';
-import { ModernIconConstants } from '../common/ModernIconConstants';
+import { AppIconConstants } from '../common/AppIconConstants';
 import { CompatibleIcon } from "./CompatibleIcon";
 
 // 图标属性接口
@@ -121,7 +121,15 @@ export struct StatusIcon {
 
   // 获取状态图标
   private getStatusIcon(): string {
-    return ModernIconConstants.getStatusIcon(this.status);
+    const iconMap: Record<string, string> = {
+      'success': '✅',
+      'warning': '⚠️',
+      'error': '❌',
+      'info': 'ℹ️',
+      'loading': '⏳',
+      'empty': '📭'
+    };
+    return iconMap[this.status] || 'ℹ️';
   }
 
   // 获取状态颜色
@@ -161,12 +169,12 @@ export struct StatusIcon {
       return this.iconSize;
     }
     const sizeMap: Record<string, number> = {
-      'small': ModernIconConstants.ICON_SIZE_SM,
-      'medium': ModernIconConstants.ICON_SIZE_MD,
-      'large': ModernIconConstants.ICON_SIZE_LG,
-      'xlarge': ModernIconConstants.ICON_SIZE_XL
+      'small': AppIconConstants.ICON_SIZE_SM,
+      'medium': AppIconConstants.ICON_SIZE_MD,
+      'large': AppIconConstants.ICON_SIZE_LG,
+      'xlarge': AppIconConstants.ICON_SIZE_XL
     };
-    return sizeMap[this.iconSize] || ModernIconConstants.ICON_SIZE_MD;
+    return sizeMap[this.iconSize] || AppIconConstants.ICON_SIZE_MD;
   }
 
   // 获取文本尺寸
@@ -232,7 +240,7 @@ export struct CategoryIcon {
   @Builder CategoryIconCore() {
     if (this.withBackground) {
       Row() {
-        CompatibleIcon({ name: ModernIconConstants.getCategoryIcon(this.category), iconSize: this.getIconSizeNumber(),
+        CompatibleIcon({ name: this.getCategoryEmoji(), iconSize: this.getIconSizeNumber(),
           clickable: this.clickable
         });
       }
@@ -243,10 +251,31 @@ export struct CategoryIcon {
       .backgroundColor(StyleConstants.getCategoryColor(this.category) + '20')
       .borderRadius(this.getContainerSize() / 2);
     } else {
-      CompatibleIcon({ name: ModernIconConstants.getCategoryIcon(this.category), iconSize: this.getIconSizeNumber(),
+      CompatibleIcon({ name: this.getCategoryEmoji(), iconSize: this.getIconSizeNumber(),
         clickable: this.clickable
       });
     }
+  }
+
+  // 获取分类表情符号
+  private getCategoryEmoji(): string {
+    const emojiMap: Record<string, string> = {
+      '食品': '🍎',
+      '日用品': '🧴',
+      '清洁用品': '🧹',
+      '药品': '💊',
+      '护肤品': '🧴',
+      '化妆品': '💄',
+      '其他': '📦',
+      'food': '🍎',
+      'daily': '🧴',
+      'cleaning': '🧹',
+      'medicine': '💊',
+      'skincare': '🧴',
+      'cosmetics': '💄',
+      'other': '📦'
+    };
+    return emojiMap[this.category] || '📦';
   }
 
   @Builder LabelText() {
@@ -282,12 +311,12 @@ export struct CategoryIcon {
       return this.iconSize;
     }
     const sizeMap: Record<string, number> = {
-      'small': ModernIconConstants.ICON_SIZE_SM,
-      'medium': ModernIconConstants.ICON_SIZE_MD,
-      'large': ModernIconConstants.ICON_SIZE_LG,
-      'xlarge': ModernIconConstants.ICON_SIZE_XL
+      'small': AppIconConstants.ICON_SIZE_SM,
+      'medium': AppIconConstants.ICON_SIZE_MD,
+      'large': AppIconConstants.ICON_SIZE_LG,
+      'xlarge': AppIconConstants.ICON_SIZE_XL
     };
-    return sizeMap[this.iconSize] || ModernIconConstants.ICON_SIZE_MD;
+    return sizeMap[this.iconSize] || AppIconConstants.ICON_SIZE_MD;
   }
 
   // 获取容器尺寸

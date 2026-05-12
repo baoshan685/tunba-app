@@ -302,7 +302,7 @@ export class FixedAIRecognitionService {
         endpoint = APIConfig.ENDPOINTS.AI_RECOGNIZE_ORDER;
     }
 
-    const url = `${APIConfig.getBaseURL()}${endpoint}`;
+    const url = `${APIConfig.getAPIBaseURL()}${endpoint}`;
     console.log(`[FixedAIRecognitionService] API URL: ${url}`);
 
     // 获取认证头 - 注意：这里需要传入正确的context
@@ -341,7 +341,7 @@ export class FixedAIRecognitionService {
     const response = await FixedHttpUtils.uploadFile(
       url,
       imageUri,
-      'file',
+      'image',
       headers,
       context,
       progressCallback

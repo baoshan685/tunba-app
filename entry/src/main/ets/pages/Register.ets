@@ -1,344 +1,263 @@
 import router from '@ohos.router';
-import { createAuthStore, AuthStore } from '../store/AuthStore';
 import { StorageService } from '../services/StorageService';
-import { StyleConstants } from '../common/StyleConstants';
-import { ModernIconConstants } from "../common/ModernIconConstants";
-import { CompatibleIcon } from "../components/CompatibleIcon";
-import { Icon } from '../components/IconComponents';
-
-interface RegisterFormData {
-  username: string;
-  email: string;
-  password: string;
-  confirmPassword: string;
-}
-
-interface RegisterRequestData {
-  username: string;
-  email: string;
-  password: string;
-}
+import { navigationManager } from '../common/NavigationManager';
+import { AuthAPIService, createAuthAPIService } from '../services/AuthAPIService';
+import { RegisterRequest } from '../models/ApiModels';
+import promptAction from '@ohos.prompt';
+import { Context } from '@kit.AbilityKit';
+import { AppColors, AppSpacing, AppRadius, AppFontSize, AppFontWeight } from '../common/AppDesignSystem';
 
 @Entry
 @Component
 struct Register {
-  @State formData: RegisterFormData = {
-    username: '',
-    email: '',
-    password: '',
-    confirmPassword: ''
-  };
+  @State username: string = '';
+  @State email: string = '';
+  @State password: string = '';
+  @State confirmPassword: string = '';
   @State loading: boolean = false;
   @State errorMessage: string = '';
   @State showPassword: boolean = false;
-  @State showConfirmPassword: boolean = false;
-  private authStore: AuthStore | null = null;
-  private storageService: StorageService | null = null; // 延迟初始化
+  @State agreedToTerms: boolean = false;
+
+  private authAPIService: AuthAPIService | null = null;
 
   aboutToAppear() {
-    // 暂时注释掉storageService，因为需要context参数
-    // this.storageService = new StorageService(context);
-    this.authStore = null; // 暂时禁用authStore
+    navigationManager.setCurrentPageContext('pages/Register');
+    this.authAPIService = createAuthAPIService(new StorageService(getContext(this)));
   }
 
   build() {
     Column() {
-      // 顶部装饰
       Column() {
-        Row() {
-          Text('👤')
-            .fontSize(28)
-            .fontColor(StyleConstants.PRIMARY_COLOR)
-          .margin({ bottom: 16 });
-        }
+        Image($r('app.media.tbl_add'))
+          .width(48)
+          .height(48)
+          .fillColor(AppColors.PRIMARY)
+          .margin({ bottom: AppSpacing.MD });
 
         Text('创建账号')
-          .fontSize(24)
-          .fontWeight(FontWeight.Bold)
-          .fontColor('#1F2937')
-          .margin({ bottom: 8 });
+          .fontSize(AppFontSize.XXL)
+          .fontWeight(AppFontWeight.BOLD)
+          .fontColor(AppColors.TEXT_PRIMARY);
 
         Text('加入家庭物品管理系统')
-          .fontSize(14)
-          .fontColor('#6B7280');
+          .fontSize(AppFontSize.SM)
+          .fontColor(AppColors.TEXT_SECONDARY)
+          .margin({ top: AppSpacing.XS });
       }
       .width('100%')
-      .padding({ top: 60, bottom: 40 })
-      .backgroundColor('#F9FAFB');
+      .padding({ top: 48, bottom: AppSpacing.XXL })
+      .backgroundColor(AppColors.BG_PRIMARY);
 
-      // 注册表单
       Scroll() {
         Column() {
-          Text('注册')
-            .fontSize(20)
-            .fontWeight(FontWeight.Bold)
-            .fontColor('#1F2937')
-            .alignSelf(ItemAlign.Start)
-            .margin({ bottom: 24 });
-
-          // 用户名输入
-          this.FormField(
-            '用户名 *',
-            '请输入用户名（3-20个字符）',
-            this.formData.username,
-            (value: string) => {
-              this.formData.username = value.trim();
-              this.errorMessage = '';
-            },
-            this.getFieldError('username')
-          );
-
-          // 邮箱输入
-          this.FormField(
-            '邮箱 *',
-            '请输入邮箱地址',
-            this.formData.email,
-            (value: string) => {
-              this.formData.email = value.trim();
-              this.errorMessage = '';
-            },
-            this.getFieldError('email')
-          );
-
-          // 密码输入
-          this.FormField(
-            '密码 *',
-            '请输入密码（至少6个字符）',
-            this.formData.password,
-            (value: string) => {
-              this.formData.password = value;
-              this.errorMessage = '';
-            },
-            this.getFieldError('password'),
-            true
-          );
-
-          // 确认密码输入
-          this.FormField(
-            '确认密码 *',
-            '请再次输入密码',
-            this.formData.confirmPassword,
-            (value: string) => {
-              this.formData.confirmPassword = value;
-              this.errorMessage = '';
-            },
-            this.getFieldError('confirmPassword'),
-            true
-          );
-
-          // 错误信息
           if (this.errorMessage) {
-            Text(this.errorMessage)
-              .fontSize(12)
-              .fontColor('#EF4444')
-              .alignSelf(ItemAlign.Start)
-              .margin({ bottom: 16 });
+            Row() {
+              Text('⚠️').fontSize(14).margin({ right: AppSpacing.SM });
+              Text(this.errorMessage).fontSize(AppFontSize.SM).fontColor(AppColors.ERROR).layoutWeight(1);
+            }
+            .width('100%')
+            .padding(AppSpacing.MD)
+            .backgroundColor(AppColors.ERROR_BG)
+            .borderRadius(AppRadius.MD)
+            .margin({ bottom: AppSpacing.MD });
           }
 
-          // 注册按钮
-          Button(this.loading ? '注册中...' : '注册')
-            .fontSize(16)
-            .fontWeight(FontWeight.Medium)
-            .fontColor('#FFFFFF')
-            .backgroundColor('#3B82F6')
-            .borderRadius(8)
-            .padding({ top: 12, bottom: 12 })
-            .width('100%')
-            .enabled(!this.loading)
-            .onClick(() => {
-              this.handleRegister();
+          this.InputRow('用户名', '请输入3-20个字符', $r('app.media.ext_avatar'),
+            this.username, InputType.Normal, (v: string) => {
+              this.username = v.trim();
+              this.errorMessage = '';
             });
 
-          // 登录链接
-          Row() {
-            Text('已有账号？')
-              .fontSize(12)
-              .fontColor('#6B7280');
+          this.InputRow('邮箱', '请输入邮箱地址', $r('app.media.tbl_add'),
+            this.email, InputType.Email, (v: string) => {
+              this.email = v.trim();
+              this.errorMessage = '';
+            });
 
-            Text('立即登录')
-              .fontSize(12)
-              .fontColor('#3B82F6')
+          this.PasswordRow();
+
+          Row() {
+            Checkbox()
+              .select(this.agreedToTerms)
+              .selectedColor(AppColors.PRIMARY)
+              .onChange((v: boolean) => this.agreedToTerms = v);
+
+            Text('我已阅读并同意')
+              .fontSize(AppFontSize.SM)
+              .fontColor(AppColors.TEXT_SECONDARY)
+              .margin({ left: AppSpacing.SM });
+
+            Text('《服务条款》')
+              .fontSize(AppFontSize.SM)
+              .fontColor(AppColors.PRIMARY)
               .fontWeight(FontWeight.Medium)
-              .onClick(() => {
-                // 暂时注释掉，因为API已弃用
-      // router.back();
-              });
+              .onClick(() => router.pushUrl({ url: 'pages/TermsPage', params: { title: '服务条款' } }));
+
+            Text('和')
+              .fontSize(AppFontSize.SM)
+              .fontColor(AppColors.TEXT_SECONDARY)
+              .margin({ left: 4, right: 4 });
+
+            Text('《隐私政策》')
+              .fontSize(AppFontSize.SM)
+              .fontColor(AppColors.PRIMARY)
+              .fontWeight(FontWeight.Medium)
+              .onClick(() => router.pushUrl({ url: 'pages/PrivacyPage', params: { title: '隐私政策' } }));
+          }
+          .width('100%')
+          .margin({ bottom: AppSpacing.LG });
+
+          Button(this.loading ? '注册中...' : '注册')
+            .width('100%')
+            .height(50)
+            .fontSize(16)
+            .fontWeight(AppFontWeight.MEDIUM)
+            .fontColor(AppColors.ON_PRIMARY)
+            .backgroundColor(AppColors.PRIMARY)
+            .borderRadius(AppRadius.ROUND)
+            .enabled(!this.loading && this.agreedToTerms && this.isFormValid())
+            .onClick(() => this.handleRegister());
+
+          Row() {
+            Text('已有账号？').fontSize(AppFontSize.SM).fontColor(AppColors.TEXT_SECONDARY);
+            Text('立即登录')
+              .fontSize(AppFontSize.SM)
+              .fontColor(AppColors.PRIMARY)
+              .fontWeight(AppFontWeight.MEDIUM)
+              .onClick(() => router.back());
           }
           .width('100%')
           .justifyContent(FlexAlign.Center)
-          .margin({ top: 16 });
-
-          // 服务条款
-          Text('注册即表示您同意我们的服务条款和隐私政策')
-            .fontSize(10)
-            .fontColor('#9CA3AF')
-            .textAlign(TextAlign.Center)
-            .margin({ top: 24 });
+          .margin({ top: AppSpacing.LG });
         }
-        .width('100%')
-        .padding(16);
+        .padding(AppSpacing.LG);
       }
-      .layoutWeight(1);
+      .layoutWeight(1)
+      .scrollBar(BarState.Off);
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#F9FAFB');
+    .backgroundColor(AppColors.BG_SECONDARY);
   }
 
-  // 判断是否为确认密码字段
-  private isConfirmPassword(label: string): boolean {
-    return label.includes('确认');
-  }
-
-  // 获取密码可见性状态
-  private getPasswordVisibility(label: string): boolean {
-    return this.isConfirmPassword(label) ? this.showConfirmPassword : this.showPassword;
-  }
-
-  // 切换密码可见性
-  private togglePasswordVisibility(label: string) {
-    if (this.isConfirmPassword(label)) {
-      this.showConfirmPassword = !this.showConfirmPassword;
-    } else {
-      this.showPassword = !this.showPassword;
-    }
-  }
-
-  @Builder FormField(
+  @Builder InputRow(
     label: string,
     placeholder: string,
+    icon: Resource,
     value: string,
-    onChange: (value: string) => void,
-    error?: string,
-    isPassword: boolean = false
+    type: InputType,
+    onChange: (value: string) => void
   ) {
     Column() {
-      Text(label)
-        .fontSize(14)
-        .fontWeight(FontWeight.Medium)
-        .fontColor('#374151')
-        .alignSelf(ItemAlign.Start)
-        .margin({ bottom: 6 });
+      Row() {
+        Image(icon)
+          .width(20)
+          .height(20)
+          .fillColor(AppColors.TEXT_TERTIARY)
+          .margin({ right: AppSpacing.MD });
 
-      if (isPassword) {
-        Row() {
-          TextInput({ placeholder: placeholder })
-            .fontSize(14)
-            .fontColor('#374151')
-            .backgroundColor('#FFFFFF')
-            .borderRadius(8)
-            .padding({ left: 12, right: 12, top: 12, bottom: 12 })
-            .border({ width: 1, color: error ? '#EF4444' : '#E5E7EB' })
-            .height(44)
-            .type(this.getPasswordVisibility(label) ? InputType.Normal : InputType.Password)
-            .onChange((value: string) => {
-              onChange(value);
-            })
-            .layoutWeight(1);
-
-          Button() {
-            Text(this.getPasswordVisibility(label) ? '👁️' : '👁️‍🗨️')
-              .fontSize(20)
-              .fontColor(this.getPasswordVisibility(label) ? StyleConstants.PRIMARY_COLOR : '#9CA3AF')
-          }
+        TextInput({ placeholder, text: value })
+          .fontSize(AppFontSize.MD)
+          .fontColor(AppColors.TEXT_PRIMARY)
+          .placeholderColor(AppColors.TEXT_TERTIARY)
           .backgroundColor('transparent')
-          .padding(8)
-          .onClick(() => {
-            this.togglePasswordVisibility(label);
-          });
-        }
-        .width('100%');
-      } else {
-        TextInput({ placeholder: placeholder })
-          .fontSize(14)
-          .fontColor('#374151')
-          .backgroundColor('#FFFFFF')
-          .borderRadius(8)
-          .padding({ left: 12, right: 12, top: 12, bottom: 12 })
-          .border({ width: 1, color: error ? '#EF4444' : '#E5E7EB' })
-          .height(44)
-          .onChange((value: string) => {
-            onChange(value);
-          });
-      }
+          .type(type)
+          .layoutWeight(1)
+          .onChange(onChange);
 
-      if (error) {
-        Text(error)
-          .fontSize(12)
-          .fontColor('#EF4444')
-          .alignSelf(ItemAlign.Start)
-          .margin({ top: 4 });
+        if (value) {
+          Text('✓')
+            .fontSize(16)
+            .fontColor(AppColors.SUCCESS)
+            .margin({ left: AppSpacing.SM });
+        }
       }
+      .height(48)
+      .width('100%')
+      .padding({ left: AppSpacing.MD, right: AppSpacing.MD })
+      .backgroundColor(AppColors.BG_PRIMARY)
+      .borderRadius(AppRadius.LG);
     }
-    .width('100%')
-    .margin({ bottom: 16 });
+    .margin({ bottom: AppSpacing.MD });
   }
 
-  private getFieldError(field: string): string {
-    switch (field) {
-      case 'username':
-        if (!this.formData.username) {
-          return '请输入用户名';
+  @Builder PasswordRow() {
+    Column() {
+      Row() {
+        Image($r('app.media.pwd_hide_new'))
+          .width(20)
+          .height(20)
+          .margin({ right: AppSpacing.MD });
+
+        TextInput({ placeholder: '请输入密码（至少6位）', text: this.password })
+          .fontSize(AppFontSize.MD)
+          .fontColor(AppColors.TEXT_PRIMARY)
+          .placeholderColor(AppColors.TEXT_TERTIARY)
+          .backgroundColor('transparent')
+          .type(this.showPassword ? InputType.Normal : InputType.Password)
+          .showPasswordIcon(false)
+          .layoutWeight(1)
+          .onChange((v: string) => {
+            this.password = v;
+            this.errorMessage = '';
+          });
+
+        Image(this.showPassword ? $r('app.media.pwd_show_new') : $r('app.media.pwd_hide_new'))
+          .width(20)
+          .height(20)
+          .onClick(() => this.showPassword = !this.showPassword);
+      }
+      .height(48)
+      .width('100%')
+      .padding({ left: AppSpacing.MD, right: AppSpacing.SM })
+      .backgroundColor(AppColors.BG_PRIMARY)
+      .borderRadius(AppRadius.LG)
+      .margin({ bottom: AppSpacing.SM });
+
+      Row() {
+        Image($r('app.media.pwd_hide_new'))
+          .width(20)
+          .height(20)
+          .margin({ right: AppSpacing.MD });
+
+        TextInput({ placeholder: '确认密码', text: this.confirmPassword })
+          .fontSize(AppFontSize.MD)
+          .fontColor(AppColors.TEXT_PRIMARY)
+          .placeholderColor(AppColors.TEXT_TERTIARY)
+          .backgroundColor('transparent')
+          .type(this.showPassword ? InputType.Normal : InputType.Password)
+          .showPasswordIcon(false)
+          .layoutWeight(1)
+          .onChange((v: string) => {
+            this.confirmPassword = v;
+            this.errorMessage = '';
+          });
+
+        if (this.confirmPassword && this.password === this.confirmPassword) {
+          Text('✓').fontSize(16).fontColor(AppColors.SUCCESS).margin({ left: AppSpacing.SM });
         }
-        if (this.formData.username.length < 3) {
-          return '用户名至少3个字符';
-        }
-        if (this.formData.username.length > 20) {
-          return '用户名最多20个字符';
-        }
-        if (!/^[a-zA-Z0-9_]+$/.test(this.formData.username)) {
-          return '用户名只能包含字母、数字和下划线';
-        }
-        break;
-      
-      case 'email':
-        if (!this.formData.email) {
-          return '请输入邮箱';
-        }
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.formData.email)) {
-          return '请输入有效的邮箱地址';
-        }
-        break;
-      
-      case 'password':
-        if (!this.formData.password) {
-          return '请输入密码';
-        }
-        if (this.formData.password.length < 6) {
-          return '密码至少6个字符';
-        }
-        break;
-      
-      case 'confirmPassword':
-        if (!this.formData.confirmPassword) {
-          return '请确认密码';
-        }
-        if (this.formData.password !== this.formData.confirmPassword) {
-          return '两次输入的密码不一致';
-        }
-        break;
+      }
+      .height(48)
+      .width('100%')
+      .padding({ left: AppSpacing.MD, right: AppSpacing.MD })
+      .backgroundColor(AppColors.BG_PRIMARY)
+      .borderRadius(AppRadius.LG);
     }
-    return '';
+    .margin({ bottom: AppSpacing.MD });
   }
 
-  private validateForm(): boolean {
-    const errors = [
-      this.getFieldError('username'),
-      this.getFieldError('email'),
-      this.getFieldError('password'),
-      this.getFieldError('confirmPassword')
-    ].filter(error => error);
-
-    if (errors.length > 0) {
-      this.errorMessage = errors[0];
-      return false;
-    }
-
+  private isFormValid(): boolean {
+    if (!this.username || this.username.length < 3 || this.username.length > 20) return false;
+    if (!this.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.email)) return false;
+    if (!this.password || this.password.length < 6) return false;
+    if (!this.confirmPassword || this.password !== this.confirmPassword) return false;
     return true;
   }
 
-  private handleRegister() {
-    if (!this.validateForm()) {
+  private async handleRegister() {
+    if (!this.agreedToTerms) {
+      this.errorMessage = '请先阅读并同意服务条款和隐私政策';
       return;
     }
 
@@ -346,30 +265,25 @@ struct Register {
     this.errorMessage = '';
 
     try {
-      // 暂时禁用认证逻辑
-      // const registerData: RegisterRequestData = {
-      //   username: this.formData.username,
-      //   email: this.formData.email,
-      //   password: this.formData.password
-      // };
-      // if (this.authStore) {
-      //   await this.authStore.register(registerData);
-      // }
+      if (!this.authAPIService) throw new Error('服务未初始化');
 
-      // 模拟注册成功
-      setTimeout(() => {
-        this.loading = false;
-        console.log('注册成功（模拟）');
-      }, 1000);
+      const request: RegisterRequest = {
+        username: this.username,
+        email: this.email,
+        password: this.password
+      };
 
-      // 注册成功，跳转到首页
-      // 暂时注释掉，因为API已弃用
-      // router.replaceUrl({
-      //   url: 'pages/Index'
-      // });
+      const response = await this.authAPIService.register(request);
+
+      if (response.success) {
+        promptAction.showToast({ message: '注册成功，请登录' });
+        router.back();
+      } else {
+        this.errorMessage = '注册失败，请稍后重试';
+      }
     } catch (error) {
-      console.error('注册失败:', error);
       this.errorMessage = error instanceof Error ? error.message : '注册失败，请稍后重试';
+    } finally {
       this.loading = false;
     }
   }

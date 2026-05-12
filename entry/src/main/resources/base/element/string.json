@@ -31,6 +31,10 @@
     {
       "name": "permission_media_location_reason",
       "value": "应用需要媒体位置信息来提供更好的文件管理功能"
+    },
+    {
+      "name": "permission_pasteboard_reason",
+      "value": "应用需要剪贴板权限来复制服务条款链接"
     }
   ]
 }

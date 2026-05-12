@@ -46,6 +46,7 @@ export class EnhancedAIRecognitionService {
 
   /**
    * 检查AI服务状态
+   * 注意：/ai/status 端点可能不存在，如果检查失败则返回默认可用状态
    */
   async checkAIStatus(token: string): Promise<AIStatusResponse> {
     try {
@@ -61,7 +62,22 @@ export class EnhancedAIRecognitionService {
 
       return this.handleResponse<AIStatusResponse>(response);
     } catch (error) {
-      throw this.handleError(error);
+      // 如果状态检查失败（端点可能不存在），返回默认可用状态
+      console.warn('AI服务状态检查失败，将尝试直接识别:', error);
+      return {
+        success: true,
+        data: {
+          aiService: {
+            available: true,
+            status: 'unknown'
+          },
+          models: {
+            itemRecognition: true,
+            orderRecognition: true,
+            textRecognition: true
+          }
+        }
+      };
     }
   }
 
