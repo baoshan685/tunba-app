@@ -83,7 +83,7 @@ struct TermsPage {
           this.Section('我们未行使或延迟行使本条款下的任何权利，不构成对该权利的放弃。');
 
           this.SectionTitle('10. 联系我们');
-          this.Section('如果您对本服务条款有任何疑问或建议，请通过应用内"设置-联系客服"功能与我们联系。');
+          this.Section('如果您对本服务条款有任何疑问或建议，请通过邮箱 noin@163.com 与我们联系。');
 
           Text(' ')
             .height(AppSpacing.XL);

@@ -9,6 +9,13 @@ export enum ItemStatus {
   USED_UP = 'used'
 }
 
+// AI识别信息接口
+export interface AIRecognitionInfo {
+  confidence: number;
+  originalData: Object;
+  recognizedAt: string;
+}
+
 // 物品接口
 export interface Item {
   id: string;
@@ -22,6 +29,9 @@ export interface Item {
   price?: number | string;
   purchaseDate: string;
   expiryDate?: string;
+  productionDate?: string; // 生产日期
+  shelfLife?: number | string; // 保质期数值
+  shelfLifeUnit?: string; // 保质期单位
   notes?: string;
   image?: string;
   images?: string[];
@@ -34,7 +44,7 @@ export interface Item {
   consumptionRate?: ConsumptionRate;
   autoConsumption?: AutoConsumption;
   usageHistory?: UsageRecord[];
-  aiRecognition?: Record<string, Object>;
+  aiRecognition?: AIRecognitionInfo;
   isRestocked?: boolean;
   isProcessed?: boolean;
 }

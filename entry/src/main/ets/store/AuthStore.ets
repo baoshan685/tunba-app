@@ -344,13 +344,18 @@ export class AuthStore {
   // 更新用户信息
   updateUser(userData: Object): void {
     if (this.user) {
+      const updateData = userData as Partial<User>;
       const newUser: User = {
         id: this.user.id,
-        username: (userData as User).username || this.user.username,
-        email: (userData as User).email || this.user.email,
-        role: (userData as User).role || this.user.role,
+        username: updateData.username || this.user.username,
+        email: updateData.email || this.user.email,
+        nickname: updateData.nickname !== undefined ? updateData.nickname : this.user.nickname,
+        phone: updateData.phone !== undefined ? updateData.phone : this.user.phone,
+        avatar: updateData.avatar !== undefined ? updateData.avatar : this.user.avatar,
+        role: updateData.role || this.user.role,
+        isActive: updateData.isActive !== undefined ? updateData.isActive : this.user.isActive,
         createdAt: this.user.createdAt,
-        updatedAt: this.user.updatedAt
+        updatedAt: new Date().toISOString()
       };
       this.user = newUser;
       this.storageService.putObject('user_info', this.user);

@@ -19,6 +19,8 @@
     "pages/TermsPage",
     "pages/PrivacyPage",
     "pages/HelpCenter",
-    "pages/UsageHistory"
+    "pages/UsageHistory",
+    "pages/AIRecognitionConfirm",
+    "pages/OrderRecognitionConfirm"
   ]
 }

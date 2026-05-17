@@ -4,11 +4,14 @@ import { AppIconConstants } from '../common/AppIconConstants';
 import { AppColors, AppSpacing, AppRadius, AppFontSize, AppFontWeight, AppShadow } from '../common/AppDesignSystem';
 import { TabBar } from '../components/TabBar';
 import { Item, ItemStatus } from '../models/ItemModel';
+import { ITEM_CATEGORIES } from '../utils/Constants';
 import { navigationManager } from '../common/NavigationManager';
 import { createAuthStore, AuthStore } from '../store/AuthStore';
 import { StorageService } from '../services/StorageService';
 import { Context } from '@kit.AbilityKit';
 import { SystemUtils } from '../utils/SystemUtils';
+
+const LOW_STOCK_THRESHOLD = 3;
 
 @Entry
 @Component
@@ -19,7 +22,9 @@ struct ItemList {
   @State selectedCategory: string = '';
   @State searchKeyword: string = '';
   @State filteredItems: Item[] = [];
-  @State bottomSafeHeight: number = 80; // 默认80vp
+  @State bottomSafeHeight: number = 80;
+  @State filterType: string = 'all';
+  @State pageTitle: string = '物品管理';
 
   private context: Context = getContext(this);
   private storageService: StorageService | null = null;
@@ -27,11 +32,24 @@ struct ItemList {
 
   aboutToAppear() {
     this.initializeServices();
+    this.checkFilterType();
     this.checkAuthentication();
     this.loadItems();
     navigationManager.setCurrentPageContext('pages/ItemList');
     navigationManager.updateCurrentIndexFromRoute();
     this.initSystemUtils();
+  }
+
+  private checkFilterType() {
+    try {
+      const params = router.getParams() as Record<string, Object>;
+      if (params?.['filterType'] === 'reminders') {
+        this.filterType = 'reminders';
+        this.pageTitle = '需要关注的物品';
+      }
+    } catch (error) {
+      console.error('获取路由参数失败:', error);
+    }
   }
 
   /**
@@ -120,7 +138,7 @@ struct ItemList {
     Column() {
       // 第一行：标题和添加按钮
       Row() {
-        Text('物品管理')
+        Text(this.pageTitle)
           .fontSize(AppFontSize.XXL)
           .fontWeight(AppFontWeight.BOLD)
           .fontColor(AppColors.TEXT_PRIMARY);
@@ -202,9 +220,13 @@ struct ItemList {
       Scroll() {
         Row() {
           this.CategoryTab('全部', '', this.selectedCategory === '');
-          this.CategoryTab('食品', 'food', this.selectedCategory === 'food');
-          this.CategoryTab('日用品', 'cosmetics', this.selectedCategory === 'cosmetics');
-          this.CategoryTab('药品', 'medicine', this.selectedCategory === 'medicine');
+          ForEach(this.getAvailableCategories(), (category: string) => {
+            this.CategoryTab(
+              this.getCategoryLabel(category),
+              category,
+              this.selectedCategory === category
+            );
+          }, (category: string) => category);
         }
         .padding({ right: AppSpacing.LG });
       }
@@ -259,12 +281,12 @@ struct ItemList {
         .fillColor(AppColors.TEXT_TERTIARY)
         .opacity(0.5);
 
-      Text('暂无物品')
+      Text(this.filterType === 'reminders' ? '无需关注' : '暂无物品')
         .fontSize(AppFontSize.LG)
         .fontColor(AppColors.TEXT_TERTIARY)
         .margin({ top: AppSpacing.LG });
 
-      Text('点击右上角添加按钮开始添加物品')
+      Text(this.filterType === 'reminders' ? '所有物品状态良好' : '点击右上角添加按钮开始添加物品')
         .fontSize(AppFontSize.SM)
         .fontColor(AppColors.TEXT_TERTIARY)
         .margin({ top: AppSpacing.SM });
@@ -297,21 +319,21 @@ struct ItemList {
       // 分类图标（带背景）
       Stack() {
         Image(AppIconConstants.getCategoryIcon(item.category))
-          .width(28)
-          .height(28)
+          .width(22)
+          .height(22)
           .objectFit(ImageFit.Contain)
           .fillColor(this.getCategoryIconColor(item.category));
       }
-      .width(48)
-      .height(48)
+      .width(38)
+      .height(38)
       .backgroundColor(this.getCategoryIconBg(item.category))
-      .borderRadius(AppRadius.LG)
-      .margin({ right: AppSpacing.MD });
+      .borderRadius(AppRadius.MD)
+      .margin({ right: AppSpacing.SM });
 
       // 物品信息
       Column() {
         Text(item.name)
-          .fontSize(AppFontSize.LG)
+          .fontSize(AppFontSize.MD)
           .fontWeight(AppFontWeight.MEDIUM)
           .fontColor(AppColors.TEXT_PRIMARY)
           .maxLines(1)
@@ -319,43 +341,42 @@ struct ItemList {
 
         Row() {
           Text(item.location)
-            .fontSize(AppFontSize.SM)
+            .fontSize(AppFontSize.XS)
             .fontColor(AppColors.TEXT_TERTIARY);
 
           Text(' · ')
-            .fontSize(AppFontSize.SM)
+            .fontSize(AppFontSize.XS)
             .fontColor(AppColors.TEXT_TERTIARY);
 
           Text(`${item.quantity}${item.unit}`)
-            .fontSize(AppFontSize.SM)
+            .fontSize(AppFontSize.XS)
             .fontColor(AppColors.TEXT_TERTIARY);
         }
-        .margin({ top: 4 });
+        .margin({ top: 2 });
 
-        // 状态标签（放在信息下方，更显眼）
+        // 状态标签
         Text(this.getStatusText(item.status))
-          .fontSize(AppFontSize.XS)
+          .fontSize(10)
           .fontWeight(AppFontWeight.MEDIUM)
           .fontColor(this.getStatusTextColor(item.status))
-          .padding({ left: AppSpacing.SM, right: AppSpacing.SM, top: 2, bottom: 2 })
+          .padding({ left: 6, right: 6, top: 1, bottom: 1 })
           .backgroundColor(this.getStatusBackgroundColor(item.status))
-          .borderRadius(AppRadius.SM)
-          .margin({ top: 6 });
+          .borderRadius(AppRadius.XS)
+          .margin({ top: 3 });
       }
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start);
 
       // 右侧箭头
       Text('›')
-        .fontSize(24)
+        .fontSize(20)
         .fontColor(AppColors.TEXT_TERTIARY)
-        .opacity(0.5)
-        .lineHeight(20);
+        .opacity(0.5);
     }
     .width('100%')
-    .padding(AppSpacing.MD)
+    .padding({ left: AppSpacing.SM, right: AppSpacing.SM, top: AppSpacing.SM, bottom: AppSpacing.SM })
     .backgroundColor(AppColors.BG_PRIMARY)
-    .borderRadius(AppRadius.XL)
+    .borderRadius(AppRadius.LG)
     .shadow(AppShadow.SM)
     .onClick(() => {
       router.pushUrl({
@@ -369,6 +390,10 @@ struct ItemList {
   private getCategoryIconColor(category: string): string {
     switch (category) {
       case 'food': return '#FF6B6B';
+      case 'daily':
+      case 'daily_use':
+      case 'cleaning':
+      case 'skincare':
       case 'cosmetics': return '#4ECDC4';
       case 'medicine': return '#45B7D1';
       default: return AppColors.PRIMARY;
@@ -379,6 +404,10 @@ struct ItemList {
   private getCategoryIconBg(category: string): string {
     switch (category) {
       case 'food': return '#FFE5E5';
+      case 'daily':
+      case 'daily_use':
+      case 'cleaning':
+      case 'skincare':
       case 'cosmetics': return '#E5FAF8';
       case 'medicine': return '#E5F4FA';
       default: return AppColors.PRIMARY_BG;
@@ -386,7 +415,11 @@ struct ItemList {
   }
 
   private filterItems() {
-    let filtered = this.items;
+    let filtered = this.getBaseFilteredItems();
+
+    if (this.selectedCategory && !this.getAvailableCategories().includes(this.selectedCategory)) {
+      this.selectedCategory = '';
+    }
 
     if (this.selectedCategory) {
       filtered = filtered.filter(item => item.category === this.selectedCategory);
@@ -402,6 +435,67 @@ struct ItemList {
     }
 
     this.filteredItems = filtered;
+  }
+
+  private getBaseFilteredItems(): Item[] {
+    let filtered = [...this.items];
+
+    if (this.filterType !== 'reminders') {
+      return filtered;
+    }
+
+    console.log('ItemList: 应用提醒过滤，物品总数:', filtered.length);
+    const today = new Date();
+    filtered = filtered.filter(item => {
+      if (item.isProcessed === true || item.isRestocked === true) {
+        console.log(`ItemList: 跳过已处理/补货物品: ${item.name}`);
+        return false;
+      }
+
+      const quantity = typeof item.quantity === 'string' ? parseInt(item.quantity) || 0 : item.quantity;
+
+      if (item.expiryDate) {
+        const expiryDate = new Date(item.expiryDate);
+        const daysUntilExpiry = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+        if (daysUntilExpiry < 0) {
+          console.log(`ItemList: 已过期物品: ${item.name}, 过期天数: ${Math.abs(daysUntilExpiry)}`);
+          return true;
+        }
+        if (daysUntilExpiry <= 7) {
+          console.log(`ItemList: 即将过期物品: ${item.name}, 剩余天数: ${daysUntilExpiry}`);
+          return true;
+        }
+      }
+
+      if (quantity > 0 && quantity <= LOW_STOCK_THRESHOLD) {
+        console.log(`ItemList: 库存不足物品: ${item.name}, 数量: ${quantity}`);
+        return true;
+      }
+
+      console.log(`ItemList: 正常物品被过滤: ${item.name}, 数量: ${quantity}`);
+      return false;
+    });
+    console.log('ItemList: 过滤后物品数:', filtered.length);
+    return filtered;
+  }
+
+  private getAvailableCategories(): string[] {
+    const uniqueCategories = new Set<string>();
+    this.getBaseFilteredItems().forEach((item: Item) => {
+      const category = (item.category || '').trim();
+      if (category) {
+        uniqueCategories.add(category);
+      }
+    });
+
+    return Array.from(uniqueCategories).sort((a: string, b: string) => {
+      return this.getCategoryLabel(a).localeCompare(this.getCategoryLabel(b), 'zh-CN');
+    });
+  }
+
+  private getCategoryLabel(category: string): string {
+    const option = ITEM_CATEGORIES.find(item => item.value === category);
+    return option ? option.label : category;
   }
 
   private getStatusText(status: ItemStatus | string): string {
@@ -460,7 +554,7 @@ struct ItemList {
     try {
       await itemStore.fetchItems();
       this.items = itemStore.getItems();
-      this.filteredItems = itemStore.getFilteredItems();
+      this.filterItems();
     } catch (error) {
       console.error('加载物品失败:', error);
     } finally {

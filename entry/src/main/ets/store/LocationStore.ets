@@ -243,9 +243,21 @@ class LocationStoreClass {
     });
 
     const extractedLocations: Location[] = Array.from(locationSet).map((name: string, index: number): Location => {
+      const locationId = `extracted_${index}`;
+      const subLocationNames = new Set<string>();
+      items.forEach((item: Item): void => {
+        if (item.location === name && item.subLocation) {
+          subLocationNames.add(item.subLocation);
+        }
+      });
       const loc: Location = {
         name: name,
-        id: `extracted_${index}`
+        id: locationId,
+        subLocations: Array.from(subLocationNames).map((subLocationName: string, subIndex: number): SubLocation => ({
+          id: `${locationId}_sub_${subIndex}`,
+          locationId: locationId,
+          name: subLocationName
+        }))
       };
       return loc;
     });

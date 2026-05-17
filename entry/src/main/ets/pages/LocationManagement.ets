@@ -181,29 +181,6 @@ struct LocationManagement {
             .fontWeight(AppFontWeight.SEMIBOLD)
             .fontColor(AppColors.TEXT_PRIMARY)
             .layoutWeight(1);
-
-          // 刷新按钮
-          Button() {
-            Image(AppIconConstants.ICON_ARROW_RIGHT)
-              .width(AppIconConstants.ICON_SIZE_SM)
-              .height(AppIconConstants.ICON_SIZE_SM)
-              .fillColor(this.refreshing ? AppColors.PRIMARY : AppColors.TEXT_SECONDARY)
-              .rotate({ angle: this.refreshing ? 360 : 0 })
-              .animation({
-                duration: 1000,
-                curve: Curve.Linear,
-                iterations: this.refreshing ? -1 : 1
-              });
-          }
-          .width(32)
-          .height(32)
-          .backgroundColor(AppColors.BG_SECONDARY)
-          .borderRadius(AppRadius.FULL)
-          .onClick(() => {
-            if (!this.refreshing) {
-              this.refreshLocations();
-            }
-          });
         }
         .width('100%')
         .margin({ bottom: AppSpacing.MD });
@@ -239,21 +216,22 @@ struct LocationManagement {
             .height(AppIconConstants.ICON_SIZE_SM)
             .fillColor(stat.color);
         }
-        .width(36)
-        .height(36)
-        .backgroundColor(stat.color + '15')
+        .width(40)
+        .height(40)
+        .backgroundColor(AppColors.BG_PRIMARY)
         .borderRadius(AppRadius.MD)
+        .border({ width: 1, color: AppColors.BORDER_LIGHT })
         .justifyContent(FlexAlign.Center)
         .alignItems(VerticalAlign.Center);
 
         Text(stat.value.toString())
-          .fontSize(AppFontSize.XL)
+          .fontSize(AppFontSize.XXL)
           .fontWeight(AppFontWeight.BOLD)
           .fontColor(stat.color)
-          .margin({ left: AppSpacing.MD })
-          .layoutWeight(1);
+          .textAlign(TextAlign.End);
       }
       .width('100%')
+      .justifyContent(FlexAlign.SpaceBetween)
       .alignItems(VerticalAlign.Center);
 
       Column() {
@@ -274,12 +252,13 @@ struct LocationManagement {
       }
       .alignItems(HorizontalAlign.Start)
       .width('100%')
-      .margin({ top: AppSpacing.SM });
+      .margin({ top: AppSpacing.MD });
     }
     .width('100%')
-    .padding(AppSpacing.MD)
+    .padding(AppSpacing.LG)
     .backgroundColor(AppColors.BG_SECONDARY)
     .borderRadius(AppRadius.LG)
+    .border({ width: 1, color: AppColors.BORDER_LIGHT })
     .alignItems(HorizontalAlign.Start);
   }
 
@@ -1031,6 +1010,7 @@ struct LocationItem {
   onEditSubLocation: (location: LocationInfo, subLocation: SubLocationInfo) => void = () => {};
   onDeleteSubLocation: (location: LocationInfo, subLocation: SubLocationInfo) => void = () => {};
   @State expanded: boolean = false;
+  @State suppressNextClick: boolean = false;
 
   private getLocationSummary(): string {
     const summaryParts: string[] = [`${this.location.itemCount} 个物品`];
@@ -1073,6 +1053,28 @@ struct LocationItem {
       .backgroundColor(backgroundColor)
       .borderRadius(AppRadius.FULL)
       .margin({ right: AppSpacing.XS, bottom: AppSpacing.XS });
+  }
+
+  @Builder
+  private ActionButton(
+    label: string,
+    variant: 'primary' | 'secondary',
+    onClick: () => void
+  ): void {
+    Button(label)
+      .layoutWeight(1)
+      .height(34)
+      .fontSize(AppFontSize.SM)
+      .fontColor(variant === 'primary' ? AppColors.BG_PRIMARY : AppColors.TEXT_SECONDARY)
+      .backgroundColor(variant === 'primary' ? AppColors.PRIMARY : AppColors.BG_PRIMARY)
+      .borderRadius(AppRadius.MD)
+      .border(variant === 'primary' ? { width: 0, color: Color.Transparent } : {
+        width: 1,
+        color: AppColors.BORDER_BASE
+      })
+      .onClick(() => {
+        onClick();
+      });
   }
 
   build() {
@@ -1143,7 +1145,18 @@ struct LocationItem {
       }
       .width('100%')
       .padding({ top: AppSpacing.SM, bottom: AppSpacing.SM })
+      .gesture(
+        LongPressGesture({ duration: 500 })
+          .onAction(() => {
+            this.suppressNextClick = true;
+            this.onDelete(this.location);
+          })
+      )
       .onClick(() => {
+        if (this.suppressNextClick) {
+          this.suppressNextClick = false;
+          return;
+        }
         this.expanded = !this.expanded;
       });
 
@@ -1173,7 +1186,7 @@ struct LocationItem {
           .margin({ bottom: AppSpacing.SM });
 
           Column() {
-            Text('子位置信息已集中到编辑位置页中，便于统一查看和维护。')
+            Text('子位置信息已集中到编辑位置页中，长按位置可删除空位置。')
               .width('100%')
               .fontSize(AppFontSize.XS)
               .fontColor(AppColors.TEXT_SECONDARY)
@@ -1183,64 +1196,19 @@ struct LocationItem {
           .margin({ bottom: AppSpacing.SM });
 
           Row() {
-            Button('查看物品')
-              .layoutWeight(1)
-              .height(34)
-              .fontSize(AppFontSize.SM)
-              .fontColor(AppColors.BG_PRIMARY)
-              .backgroundColor(AppColors.PRIMARY)
-              .borderRadius(AppRadius.MD)
-              .onClick(() => {
-                this.onViewItems(this.location.name);
-              });
+            this.ActionButton('查看物品', 'primary', () => {
+              this.onViewItems(this.location.name);
+            });
 
             Blank()
               .width(AppSpacing.SM);
 
-            Button('编辑位置')
-              .layoutWeight(1)
-              .height(34)
-              .fontSize(AppFontSize.SM)
-              .fontColor(AppColors.TEXT_SECONDARY)
-              .backgroundColor(AppColors.BG_PRIMARY)
-              .borderRadius(AppRadius.MD)
-              .border({ width: 1, color: AppColors.BORDER_BASE })
-              .onClick(() => {
-                this.onEdit(this.location);
-              });
+            this.ActionButton('编辑位置', 'secondary', () => {
+              this.onEdit(this.location);
+            });
           }
           .width('100%')
           .margin({ bottom: AppSpacing.SM });
-
-          Row() {
-            Button('管理子位置')
-              .layoutWeight(1)
-              .height(32)
-              .fontSize(AppFontSize.SM)
-              .fontColor(AppColors.SUCCESS)
-              .backgroundColor(AppColors.SUCCESS_BG)
-              .borderRadius(AppRadius.MD)
-              .onClick(() => {
-                this.onEdit(this.location);
-              });
-
-            Blank()
-              .width(AppSpacing.SM);
-
-            Button(this.location.itemCount > 0 ? '删除' : '删除')
-              .layoutWeight(1)
-              .height(32)
-              .fontSize(AppFontSize.SM)
-              .fontColor(AppColors.ERROR)
-              .backgroundColor(AppColors.BG_PRIMARY)
-              .borderRadius(AppRadius.MD)
-              .border({ width: 1, color: AppColors.ERROR_BORDER })
-              .opacity(this.location.itemCount > 0 ? 0.5 : 1)
-              .onClick(() => {
-                this.onDelete(this.location);
-              });
-          }
-          .width('100%');
         }
         .width('100%')
         .padding({ top: AppSpacing.SM, bottom: AppSpacing.SM })

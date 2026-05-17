@@ -98,3 +98,17 @@ export const STATUS_OPTIONS: StatusOption[] = [
   { value: 'expired', label: '已过期', color: '#EF4444' },
   { value: 'used', label: '已用完', color: '#6B7280' }
 ];
+
+// 保质期单位选项接口
+export interface ShelfLifeUnitOption {
+  value: string;
+  label: string;
+}
+
+// 保质期单位选项（后端 API 要求复数形式：days, weeks, months, years）
+export const SHELF_LIFE_UNITS: ShelfLifeUnitOption[] = [
+  { value: 'days', label: '天' },
+  { value: 'weeks', label: '周' },
+  { value: 'months', label: '月' },
+  { value: 'years', label: '年' }
+];

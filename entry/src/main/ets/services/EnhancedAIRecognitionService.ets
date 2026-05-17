@@ -9,6 +9,7 @@ import {
   AIRecognitionResponse,
   AIOrderRecognitionResponse,
   AIStatusResponse,
+  SingleItemRecognitionResponse,
   AIItem,
   AIOrderItem
 } from './AIRecognitionConfig';
@@ -126,21 +127,23 @@ export class EnhancedAIRecognitionService {
   }
 
   /**
-   * 识别订单/购物小票
+   * 照片识别单个商品
+   * 使用 /api/ai/photo-recognize 接口
+   * 返回单个商品的结构化信息
    */
-  async recognizeOrder(
+  async recognizePhoto(
     imageUri: string,
     token: string,
     progressCallback?: UploadProgressCallback
-  ): Promise<AIOrderRecognitionResponse> {
+  ): Promise<SingleItemRecognitionResponse> {
     try {
-      console.log(`开始识别订单: ${imageUri}`);
+      console.log(`========== 开始照片识别单个商品 ==========`);
 
       // 验证文件
       const filePath = FileUtils.extractFilePathFromUri(imageUri);
 
       if (!(await FileUtils.isValidImageType(filePath))) {
-        throw new Error('不支持的图片类型，请选择JPG或PNG格式的图片');
+        throw new Error('不支持的图片类型，请选择JPG、PNG或WebP格式的图片');
       }
 
       const maxFileSize = this.config.upload.maxFileSize;
@@ -148,9 +151,9 @@ export class EnhancedAIRecognitionService {
         throw new Error(`图片文件过大，最大支持${Math.round(maxFileSize / 1024 / 1024)}MB`);
       }
 
-      // 使用HttpUtils上传文件
+      // 使用HttpUtils上传文件到photo-recognize端点
       const response = await HttpUtils.uploadFile(
-        getAIRecognitionUrl('recognizeOrder'),
+        getAIRecognitionUrl('recognizePhoto'),
         filePath,
         'image',
         getAIRecognitionHeaders(token, true),
@@ -158,15 +161,27 @@ export class EnhancedAIRecognitionService {
         this.context
       );
 
-      const result = this.handleResponse<AIOrderRecognitionResponse>(response);
-      console.log(`订单识别成功: ${JSON.stringify(result).substring(0, 100)}...`);
+      const result = this.handleResponse<SingleItemRecognitionResponse>(response);
+      console.log(`照片识别成功: ${result.data.name}`);
 
       return result;
 
     } catch (error) {
-      console.error('订单识别失败:', error);
+      console.error('照片识别失败:', error);
       throw this.handleError(error);
     }
+  }
+
+  /**
+   * 识别订单/购物小票（兼容方法，调用recognizePhoto）
+   * @deprecated 使用 recognizePhoto 代替
+   */
+  async recognizeOrder(
+    imageUri: string,
+    token: string,
+    progressCallback?: UploadProgressCallback
+  ): Promise<SingleItemRecognitionResponse> {
+    return this.recognizePhoto(imageUri, token, progressCallback);
   }
 
   /**

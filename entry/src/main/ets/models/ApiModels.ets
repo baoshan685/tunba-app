@@ -34,6 +34,7 @@ export interface AIItem {
   shelfLifeUnit?: string;           // 保质期单位：月、天、年
   expiryDate?: string;              // 到期日期 YYYY-MM-DD
   location?: string;                // 推荐存放位置
+  subLocation?: string;             // 推荐子位置
   consumptionRate?: ConsumptionRate; // 建议消耗速度
   confidence: number;               // 置信度 0-1
   price?: number;                   // 兼容字段：实际价格
@@ -62,6 +63,11 @@ export interface OrderRecognitionData {
   processingTime?: number;
   totalItems?: number;
   message?: string;
+  // 扩展字段，支持更多订单信息
+  orderNumber?: string;
+  totalPrice?: number;
+  merchant?: string;
+  confidence?: number;
 }
 
 /**

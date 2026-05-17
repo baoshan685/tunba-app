@@ -283,17 +283,17 @@ struct Profile {
         router.pushUrl({ url: 'pages/ReminderManagement' });
       });
 
-      this.MenuItem('应用设置', '偏好和配置', AppIconConstants.PROFILE_SETTINGS, () => {
-        console.log('应用设置');
-      });
+      // this.MenuItem('应用设置', '偏好和配置', AppIconConstants.PROFILE_SETTINGS, () => {
+      //   console.log('应用设置');
+      // });
 
       this.MenuItem('帮助中心', '常见问题和支持', AppIconConstants.PROFILE_HELP, () => {
         router.pushUrl({ url: 'pages/HelpCenter' });
       });
 
-      this.MenuItem('隐私设置', '数据和隐私管理', AppIconConstants.PROFILE_SETTINGS, () => {
-        console.log('隐私设置');
-      });
+      // this.MenuItem('隐私设置', '数据和隐私管理', AppIconConstants.PROFILE_SETTINGS, () => {
+      //   console.log('隐私设置');
+      // });
 
       this.MenuItemLogout('退出登录', AppIconConstants.PROFILE_LOGOUT, () => {
         this.handleLogout();

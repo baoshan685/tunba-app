@@ -21,6 +21,12 @@ interface Reminder {
   itemId: string;
 }
 
+// 物品更新接口
+interface ItemUpdate {
+  isRestocked?: boolean;
+  isProcessed?: boolean;
+}
+
 // 库存阈值
 const LOW_STOCK_THRESHOLD = 3;
 
@@ -237,7 +243,10 @@ struct Index {
             .height(32)
             .padding({ left: AppSpacing.SM, right: AppSpacing.SM })
             .onClick(() => {
-              router.pushUrl({ url: 'pages/ItemList' }).catch((error: Error) => {
+              router.pushUrl({
+                url: 'pages/ItemList',
+                params: { filterType: 'reminders' }
+              }).catch((error: Error) => {
                 console.error('导航失败:', error);
               });
             });
@@ -307,21 +316,30 @@ struct Index {
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1);
 
-      Button('查看')
-        .fontSize(AppFontSize.SM)
-        .fontColor(AppColors.BG_PRIMARY)
-        .backgroundColor(AppColors.PRIMARY)
-        .borderRadius(AppRadius.SM)
-        .height(32)
-        .padding({ left: AppSpacing.MD, right: AppSpacing.MD })
-        .onClick(() => {
-          router.pushUrl({
-            url: 'pages/ItemDetail',
-            params: { itemId: reminder.itemId }
-          }).catch((error: Error) => {
-            console.error('导航失败:', error);
+      // 根据类型显示不同操作按钮
+      if (reminder.type === 'low_stock') {
+        Button('已补货')
+          .fontSize(AppFontSize.SM)
+          .fontColor(AppColors.BG_PRIMARY)
+          .backgroundColor(AppColors.SUCCESS)
+          .borderRadius(AppRadius.SM)
+          .height(32)
+          .padding({ left: AppSpacing.MD, right: AppSpacing.MD })
+          .onClick(() => {
+            this.handleRestocked(reminder);
           });
-        });
+      } else {
+        Button('已处理')
+          .fontSize(AppFontSize.SM)
+          .fontColor(AppColors.BG_PRIMARY)
+          .backgroundColor(AppColors.SUCCESS)
+          .borderRadius(AppRadius.SM)
+          .height(32)
+          .padding({ left: AppSpacing.MD, right: AppSpacing.MD })
+          .onClick(() => {
+            this.handledProcessed(reminder);
+          });
+      }
     }
     .width('100%')
     .padding(AppSpacing.MD)
@@ -329,6 +347,7 @@ struct Index {
     .borderRadius(AppRadius.LG)
     .margin({ bottom: AppSpacing.SM })
     .onClick(() => {
+      // 点击卡片区域查看详情
       router.pushUrl({
         url: 'pages/ItemDetail',
         params: { itemId: reminder.itemId }
@@ -336,6 +355,42 @@ struct Index {
         console.error('导航失败:', error);
       });
     });
+  }
+
+  /**
+   * 处理已补货操作 - 更新物品状态并移除库存不足提醒
+   */
+  private async handleRestocked(reminder: Reminder) {
+    const token = this.authStore?.getToken();
+    if (!token) return;
+
+    try {
+      // 调用API更新物品的 isRestocked 状态
+      const updateData: ItemUpdate = { isRestocked: true };
+      await itemStore.updateItem(reminder.itemId, updateData);
+      // 从本地提醒列表中移除
+      this.reminders = this.reminders.filter(r => r.id !== reminder.id);
+    } catch (error) {
+      console.error('更新补货状态失败:', error);
+    }
+  }
+
+  /**
+   * 处理已处理操作 - 更新物品状态并移除过期/即将过期提醒
+   */
+  private async handledProcessed(reminder: Reminder) {
+    const token = this.authStore?.getToken();
+    if (!token) return;
+
+    try {
+      // 调用API更新物品的 isProcessed 状态
+      const updateData: ItemUpdate = { isProcessed: true };
+      await itemStore.updateItem(reminder.itemId, updateData);
+      // 从本地提醒列表中移除
+      this.reminders = this.reminders.filter(r => r.id !== reminder.id);
+    } catch (error) {
+      console.error('更新处理状态失败:', error);
+    }
   }
 
   @Builder QuickActions() {
@@ -525,41 +580,31 @@ struct Index {
   private calculateReminders() {
     console.log('Index: calculateReminders 开始，当前物品数量:', this.items.length);
     const today = new Date();
+    let skippedCount = 0;
+    let expiredCount = 0;
+    let expiringCount = 0;
+    let lowStockCount = 0;
 
     const newReminders: Reminder[] = [];
 
     this.items.forEach(item => {
+      // 跳过已处理或已补货的物品
+      if (item.isProcessed || item.isRestocked) {
+        skippedCount++;
+        return;
+      }
+
       // 计算数量
       const quantity = typeof item.quantity === 'string' ? parseInt(item.quantity) || 0 : item.quantity;
 
-      // 检查库存不足
-      if (quantity <= LOW_STOCK_THRESHOLD && quantity > 0) {
-        newReminders.push({
-          id: `stock-${item.id}`,
-          title: `${item.name}库存不足`,
-          subtitle: `仅剩${quantity}${item.unit || '件'}，建议补货`,
-          type: 'low_stock',
-          itemId: item.id
-        });
-      }
-
-      // 检查过期状态
+      // 检查过期状态（优先检查过期，因为这是更重要的问题）
       if (item.expiryDate) {
         const expiryDate = new Date(item.expiryDate);
         const daysUntilExpiry = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 
-        // 即将过期（7天内）
-        if (daysUntilExpiry >= 0 && daysUntilExpiry <= 7) {
-          const dayText = daysUntilExpiry === 0 ? '今天' : daysUntilExpiry === 1 ? '明天' : `${daysUntilExpiry}天后`;
-          newReminders.push({
-            id: `expiring-${item.id}`,
-            title: `${item.name}即将过期`,
-            subtitle: `${dayText}到期，请尽快使用`,
-            type: daysUntilExpiry === 0 ? 'expired' : 'expiring',
-            itemId: item.id
-          });
-        } else if (daysUntilExpiry < 0) {
-          // 已过期
+        // 已过期
+        if (daysUntilExpiry < 0) {
+          expiredCount++;
           newReminders.push({
             id: `expired-${item.id}`,
             title: `${item.name}已过期`,
@@ -568,16 +613,42 @@ struct Index {
             itemId: item.id
           });
         }
+        // 即将过期（7天内）
+        else if (daysUntilExpiry <= 7) {
+          expiringCount++;
+          const dayText = daysUntilExpiry === 0 ? '今天' : daysUntilExpiry === 1 ? '明天' : `${daysUntilExpiry}天后`;
+          newReminders.push({
+            id: `expiring-${item.id}`,
+            title: `${item.name}即将过期`,
+            subtitle: `${dayText}到期，请尽快使用`,
+            type: 'expiring',
+            itemId: item.id
+          });
+        }
+      }
+
+      // 检查库存不足（只针对未过期的物品）
+      if (quantity <= LOW_STOCK_THRESHOLD && quantity > 0) {
+        lowStockCount++;
+        newReminders.push({
+          id: `stock-${item.id}`,
+          title: `${item.name}库存不足`,
+          subtitle: `仅剩${quantity}${item.unit || '件'}，建议补货`,
+          type: 'low_stock',
+          itemId: item.id
+        });
       }
     });
 
+    console.log(`Index: 提醒统计 - 跳过: ${skippedCount}, 已过期: ${expiredCount}, 即将过期: ${expiringCount}, 库存不足: ${lowStockCount}`);
+
     // 按优先级排序：已过期 > 即将过期 > 库存不足
-    newReminders.sort((a, b) => {
+    newReminders.sort((a: Reminder, b: Reminder) => {
       return getPriority(a.type) - getPriority(b.type);
     });
 
-    // 只显示前5条提醒
-    this.reminders = newReminders.slice(0, 5);
+    // 显示所有提醒
+    this.reminders = newReminders;
 
     console.log('Index: calculateReminders 完成 - 提醒数:', this.reminders.length);
   }

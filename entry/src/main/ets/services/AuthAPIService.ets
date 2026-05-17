@@ -6,6 +6,7 @@ import {
   LoginData,
   RegisterRequest,
   RegisterResponse,
+  RegisterData,
   UserInfo
 } from '../models/ApiModels';
 import { APIConfig } from './APIConfig';
@@ -103,10 +104,15 @@ export class AuthAPIService {
         }
       );
 
-      const result = this.handleResponse<RegisterResponse>(response);
+      // 解析完整响应
+      const result = JSON.parse(response.result.toString()) as APIResponse<RegisterData>;
+      const apiResponse: RegisterResponse = {
+        success: result.success,
+        data: result.data
+      };
 
       // 注册成功后自动保存认证数据
-      if (result.success) {
+      if (result.success && result.data) {
         const authData: AuthData = {
           token: result.data.token,
           user: result.data.user
@@ -114,7 +120,7 @@ export class AuthAPIService {
         await this.saveAuthData(authData);
       }
 
-      return result;
+      return apiResponse;
     } catch (error) {
       throw this.handleError(error);
     }
@@ -342,7 +348,7 @@ export class AuthAPIService {
     }
 
     // 处理HTTP状态码
-    if (response.responseCode === 200) {
+    if (response.responseCode === 200 || response.responseCode === 201) {
       try {
         const result = JSON.parse(response.result.toString()) as APIResponse<T>;
 
@@ -366,6 +372,15 @@ export class AuthAPIService {
     } else if (response.responseCode === 500) {
       throw new Error('服务器内部错误');
     } else {
+      // 对于其他错误状态码，尝试解析服务器返回的错误信息
+      try {
+        const result = JSON.parse(response.result.toString()) as APIResponse<Object>;
+        if (result.message) {
+          throw new Error(result.message);
+        }
+      } catch (parseError) {
+        // JSON解析失败，使用默认错误信息
+      }
       throw new Error(`HTTP ${response.responseCode}: 请求失败`);
     }
   }

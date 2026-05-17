@@ -40,7 +40,7 @@ struct Register {
           .fontWeight(AppFontWeight.BOLD)
           .fontColor(AppColors.TEXT_PRIMARY);
 
-        Text('加入家庭物品管理系统')
+        Text('加入囤吧物品管理系统')
           .fontSize(AppFontSize.SM)
           .fontColor(AppColors.TEXT_SECONDARY)
           .margin({ top: AppSpacing.XS });
@@ -69,7 +69,7 @@ struct Register {
               this.errorMessage = '';
             });
 
-          this.InputRow('邮箱', '请输入邮箱地址', $r('app.media.tbl_add'),
+          this.InputRow('邮箱', '请输入邮箱地址', $r('app.media.email_icon'),
             this.email, InputType.Email, (v: string) => {
               this.email = v.trim();
               this.errorMessage = '';
@@ -185,7 +185,7 @@ struct Register {
   @Builder PasswordRow() {
     Column() {
       Row() {
-        Image($r('app.media.pwd_hide_new'))
+        Image($r('app.media.reg_password'))
           .width(20)
           .height(20)
           .margin({ right: AppSpacing.MD });
@@ -216,7 +216,7 @@ struct Register {
       .margin({ bottom: AppSpacing.SM });
 
       Row() {
-        Image($r('app.media.pwd_hide_new'))
+        Image($r('app.media.reg_password'))
           .width(20)
           .height(20)
           .margin({ right: AppSpacing.MD });

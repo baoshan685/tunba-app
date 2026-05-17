@@ -45,6 +45,7 @@ export interface AuthAPI {
   register: (userData: RegisterRequest) => Promise<ApiResponse<Object>>;
   getCurrentUser: (token: string) => Promise<ApiResponse<Object>>;
   refreshToken: (refreshToken: string) => Promise<ApiResponse<Object>>;
+  updateUser: (userData: Object, token: string) => Promise<ApiResponse<Object>>;
 }
 
 export interface RefreshTokenRequest {
@@ -208,10 +209,10 @@ async function request<T>(method: string, endpoint: string, data?: Object, token
     console.log(`📡 响应状态码: ${response.responseCode}`);
     console.log('📄 响应内容:', response.result);
 
-    // 处理HTTP响应
-    if (response.responseCode === 200) {
+    // 处理HTTP响应（200 OK 或 201 Created 都是成功）
+    if (response.responseCode === 200 || response.responseCode === 201) {
       const resultText = response.result as string;
-      console.log('✅ API响应原始数据:', resultText);
+      console.log(`✅ API响应成功 (${response.responseCode}):`, resultText);
 
       let responseData: Object;
       try {
@@ -300,7 +301,15 @@ export class ItemsServiceImpl implements ItemsAPI {
 
   updateItem(id: string, updates: Object, token?: string): Promise<ApiResponse<Object>> {
     const endpoint = `/items/${id}`;
-    return request<Object>('PUT', endpoint, updates, token);
+    // 移除 id 字段，因为后端不允许在请求体中包含 id（已在 URL 中）
+    const updatesObj = updates as Record<string, Object>;
+    const updatesWithoutId: Record<string, Object> = {};
+    Object.keys(updatesObj).forEach((key: string) => {
+      if (key !== 'id') {
+        updatesWithoutId[key] = updatesObj[key];
+      }
+    });
+    return request<Object>('PUT', endpoint, updatesWithoutId, token);
   }
 
   deleteItem(id: string, token?: string): Promise<ApiResponse<void>> {
@@ -338,6 +347,13 @@ export class AuthServiceImpl implements AuthAPI {
     const endpoint = '/auth/refresh';
     const requestData: RefreshTokenRequest = { refreshToken };
     return request<Object>('POST', endpoint, requestData);
+  }
+
+  updateUser(userData: Object, token: string): Promise<ApiResponse<Object>> {
+    const endpoint = APIConfig.ENDPOINTS.USER_UPDATE;
+    console.log('AuthServiceImpl: 更新用户信息，endpoint:', endpoint);
+    console.log('AuthServiceImpl: 更新数据:', userData);
+    return request<Object>('PUT', endpoint, userData, token);
   }
 }
 

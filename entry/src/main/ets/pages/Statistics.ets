@@ -31,9 +31,12 @@ interface CategoryStatData {
   icon: Resource;
 }
 
-interface TimeRangeOption {
-  label: string;
-  value: string;
+interface LocationStatData {
+  name: string;
+  value: number;
+  percentage: number;
+  color: string;
+  icon: Resource;
 }
 
 @Entry
@@ -41,7 +44,6 @@ interface TimeRangeOption {
 struct Statistics {
   @State items: Item[] = [];
   @State loading: boolean = false;
-  @State timeRange: string = 'month';
   @State error: string | null = null;
   @State statisticsData: StatisticsData | null = null;
   @State useBackendStats: boolean = false;
@@ -49,16 +51,11 @@ struct Statistics {
   // 统计数据
   @State totalStats: StatCardData[] = [];
   @State categoryStats: CategoryStatData[] = [];
+  @State locationStats: LocationStatData[] = [];
 
   private context: Context = getContext(this);
   private storageService: StorageService | null = null;
   private authStore: AuthStore | null = null;
-
-  private timeRangeOptions: TimeRangeOption[] = [
-    { label: '本周', value: 'week' },
-    { label: '本月', value: 'month' },
-    { label: '本年', value: 'year' }
-  ];
 
   aboutToAppear() {
     this.initializeServices();
@@ -183,6 +180,16 @@ struct Statistics {
         icon: this.getCategoryIcon(category.name)
       } as CategoryStatData;
     });
+
+    this.locationStats = data.locations.map(location => {
+      return {
+        name: location.name,
+        value: location.count,
+        percentage: data.overview.totalItems > 0 ? Math.round((location.count / data.overview.totalItems) * 100) : 0,
+        color: this.getLocationColor(location.name),
+        icon: this.getLocationIcon(location.name)
+      } as LocationStatData;
+    });
   }
 
   private calculateFromLocalData() {
@@ -223,6 +230,23 @@ struct Statistics {
         icon: this.getCategoryIcon(category)
       } as CategoryStatData;
     });
+
+    const locationCount: Record<string, number> = {};
+    this.items.forEach(item => {
+      locationCount[item.location] = (locationCount[item.location] || 0) + 1;
+    });
+
+    this.locationStats = Object.entries(locationCount).map((entry: [string, number]) => {
+      const location = entry[0];
+      const count = entry[1];
+      return {
+        name: location,
+        value: count,
+        percentage: total > 0 ? Math.round((count / total) * 100) : 0,
+        color: this.getLocationColor(location),
+        icon: this.getLocationIcon(location)
+      } as LocationStatData;
+    });
   }
 
   private getCategoryColor(categoryName: string): string {
@@ -241,9 +265,21 @@ struct Statistics {
     return AppIconConstants.getCategoryIcon(categoryName);
   }
 
-  private changeTimeRange(range: string) {
-    this.timeRange = range;
-    this.loadItems();
+  private getLocationColor(locationName: string): string {
+    const colors: Record<string, string> = {
+      '厨房': AppColors.PRIMARY,
+      '客厅': AppColors.SUCCESS,
+      '主卧': AppColors.WARNING,
+      '次卧': AppColors.ACCENT,
+      '卫生间': AppColors.ERROR,
+      '浴室': AppColors.ERROR,
+      '储物室': AppColors.TEXT_TERTIARY
+    };
+    return colors[locationName] || AppColors.TEXT_TERTIARY;
+  }
+
+  private getLocationIcon(locationName: string): Resource {
+    return AppIconConstants.getLocationIcon(locationName);
   }
 
   build() {
@@ -272,28 +308,7 @@ struct Statistics {
       Text('数据统计')
         .fontSize(AppFontSize.XXL)
         .fontWeight(AppFontWeight.BOLD)
-        .fontColor(AppColors.TEXT_PRIMARY)
-        .layoutWeight(1);
-
-      // 时间范围选择器
-      Row() {
-        ForEach(this.timeRangeOptions, (option: TimeRangeOption, index: number) => {
-          Button(option.label)
-            .fontSize(AppFontSize.SM)
-            .fontColor(this.timeRange === option.value ? AppColors.BG_PRIMARY : AppColors.TEXT_SECONDARY)
-            .backgroundColor(this.timeRange === option.value ? AppColors.PRIMARY : AppColors.BG_TERTIARY)
-            .borderRadius(AppRadius.ROUND)
-            .padding({
-              left: AppSpacing.SM,
-              right: AppSpacing.SM,
-              top: 4,
-              bottom: 4
-            })
-            .margin({ left: index > 0 ? AppSpacing.XS : 0 })
-            .height(32)
-            .onClick(() => this.changeTimeRange(option.value));
-        }, (option: TimeRangeOption, index: number) => `range-${option.value}`);
-      }
+        .fontColor(AppColors.TEXT_PRIMARY);
     }
     .width('100%')
     .height(AppSpacing.HEADER_HEIGHT)
@@ -354,6 +369,7 @@ struct Statistics {
       Column() {
         this.OverviewSection();
         this.CategorySection();
+        this.LocationSection();
 
         Blank()
           .height(100)  // 底部留白，确保内容不被TabBar遮挡
@@ -510,6 +526,79 @@ struct Statistics {
             .borderRadius(AppRadius.MD)
             .margin({ bottom: AppSpacing.SM });
           }, (stat: CategoryStatData, index: number) => `category-${stat.name}-${index}`);
+        }
+        .width('100%');
+      }
+      .width('100%')
+      .margin({ bottom: AppSpacing.LG });
+    }
+  }
+
+  @Builder LocationSection() {
+    if (this.locationStats.length > 0) {
+      Column() {
+        Text('位置分布')
+          .fontSize(AppFontSize.XL)
+          .fontWeight(AppFontWeight.BOLD)
+          .fontColor(AppColors.TEXT_PRIMARY)
+          .alignSelf(ItemAlign.Start)
+          .margin({ bottom: AppSpacing.MD });
+
+        Column() {
+          ForEach(this.locationStats, (stat: LocationStatData, index: number) => {
+            Row() {
+              Image(stat.icon)
+                .width(AppIconConstants.ICON_SIZE_MD)
+                .height(AppIconConstants.ICON_SIZE_MD)
+                .fillColor(stat.color)
+                .margin({ right: AppSpacing.SM });
+
+              Column() {
+                Row() {
+                  Text(stat.name)
+                    .fontSize(AppFontSize.MD)
+                    .fontWeight(AppFontWeight.MEDIUM)
+                    .fontColor(AppColors.TEXT_PRIMARY)
+                    .layoutWeight(1);
+
+                  Text(`${stat.value} 件`)
+                    .fontSize(AppFontSize.MD)
+                    .fontWeight(AppFontWeight.BOLD)
+                    .fontColor(AppColors.TEXT_PRIMARY);
+                }
+                .width('100%')
+                .margin({ bottom: AppSpacing.XS });
+
+                Row() {
+                  Row()
+                    .width(`${stat.percentage}%`)
+                    .height(AppSpacing.XS)
+                    .backgroundColor(stat.color)
+                    .borderRadius(AppRadius.ROUND);
+
+                  Row()
+                    .width(`${100 - stat.percentage}%`)
+                    .height(AppSpacing.XS)
+                    .backgroundColor(AppColors.BG_TERTIARY)
+                    .borderRadius(AppRadius.ROUND);
+                }
+                .width('100%');
+              }
+              .layoutWeight(1);
+
+              Text(`${stat.percentage}%`)
+                .fontSize(AppFontSize.SM)
+                .fontWeight(AppFontWeight.MEDIUM)
+                .fontColor(stat.color)
+                .margin({ left: AppSpacing.SM });
+            }
+            .width('100%')
+            .alignItems(VerticalAlign.Center)
+            .padding(AppSpacing.SM)
+            .backgroundColor(AppColors.BG_PRIMARY)
+            .borderRadius(AppRadius.MD)
+            .margin({ bottom: AppSpacing.SM });
+          }, (stat: LocationStatData, index: number) => `location-${stat.name}-${index}`);
         }
         .width('100%');
       }

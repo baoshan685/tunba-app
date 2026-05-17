@@ -1,7 +1,7 @@
 import router from '@ohos.router';
 import { itemStore } from '../store/ItemStore';
 import { locationStore, LocationOption } from '../store/LocationStore';
-import { ITEM_CATEGORIES, ITEM_UNITS } from '../utils/Constants';
+import { ITEM_CATEGORIES, ITEM_UNITS, SHELF_LIFE_UNITS } from '../utils/Constants';
 import { AppIconConstants } from '../common/AppIconConstants';
 import { Icon, StatusIcon, CategoryIcon } from '../components/IconComponents';
 import { TabBar } from '../components/TabBar';
@@ -10,7 +10,7 @@ import { enhancedAIRecognitionService } from '../services/EnhancedAIRecognitionS
 import { AuthAPIService, createAuthAPIService } from '../services/AuthAPIService';
 import { StorageService } from '../services/StorageService';
 import { createAuthStore, AuthStore } from '../store/AuthStore';
-import { AIItem, AIOrderItem } from '../models/ApiModels';
+import { AIItem, AIOrderItem, OrderRecognitionData } from '../models/ApiModels';
 import { Context } from '@kit.AbilityKit';
 import camera from '@ohos.multimedia.camera';
 import image from '@ohos.multimedia.image';
@@ -47,6 +47,9 @@ interface AddItemFormData {
   brand: string;
   purchaseDate: string;
   expiryDate: string;
+  productionDate: string;
+  shelfLife: number;
+  shelfLifeUnit?: string;
   notes: string;
 }
 
@@ -86,6 +89,9 @@ struct AddItem {
     brand: '',
     purchaseDate: new Date().toISOString().split('T')[0],
     expiryDate: '',
+    productionDate: '',
+    shelfLife: 0,
+    shelfLifeUnit: '',
     notes: ''
   };
   @State loading: boolean = false;
@@ -168,7 +174,7 @@ struct AddItem {
   @State private authError: boolean = false;
 
   // 订单识别相关状态
-  @State private orderInputMode: string = 'screenshot'; // 'screenshot' | 'import'
+  @State private orderInputMode: string = 'screenshot'; // 'screenshot' | 'receipt'
   @State private orderScreenshot: string = '';
   @State private orderData: OrderData | null = null;
   @State private parsedOrderItems: OrderItem[] = [];
@@ -240,6 +246,10 @@ struct AddItem {
     }
 
     return options;
+  }
+
+  private getSelectionCardBackground(isSelected: boolean): string {
+    return isSelected ? AppColors.PRIMARY_BG : AppColors.BG_SECONDARY;
   }
 
   private async checkAuthentication() {
@@ -340,7 +350,7 @@ struct AddItem {
           }
           .width('48%')
           .padding(AppSpacing.MD)
-          .backgroundColor(this.addMode === 'physical' ? AppColors.SUCCESS_BG : AppColors.BG_SECONDARY)
+          .backgroundColor(this.getSelectionCardBackground(this.addMode === 'physical'))
           .borderRadius(AppRadius.LG)
           .border({ width: this.addMode === 'physical' ? 2 : 1, color: this.addMode === 'physical' ? AppColors.PRIMARY : AppColors.BORDER_BASE })
           .onClick(() => {
@@ -364,7 +374,7 @@ struct AddItem {
           }
           .width('48%')
           .padding(AppSpacing.MD)
-          .backgroundColor(this.addMode === 'order' ? AppColors.SUCCESS_BG : AppColors.BG_SECONDARY)
+          .backgroundColor(this.getSelectionCardBackground(this.addMode === 'order'))
           .borderRadius(AppRadius.LG)
           .border({ width: this.addMode === 'order' ? 2 : 1, color: this.addMode === 'order' ? AppColors.PRIMARY : AppColors.BORDER_BASE })
           .onClick(() => {
@@ -559,6 +569,62 @@ struct AddItem {
               this.FormDate('到期日期', this.formData.expiryDate, (date: string) => {
                 this.formData.expiryDate = date;
               }, true);
+
+              // 生产日期
+              this.FormDate('生产日期', this.formData.productionDate, (date: string) => {
+                this.formData.productionDate = date;
+              }, true);
+
+              // 保质期和保质期单位（两列布局）
+              Row() {
+                Column() {
+                  Text('保质期')
+                    .fontSize(AppFontSize.MD)
+                    .fontWeight(AppFontWeight.MEDIUM)
+                    .fontColor(AppColors.TEXT_PRIMARY)
+                    .alignSelf(ItemAlign.Start)
+                    .margin({ bottom: AppSpacing.SM });
+
+                  TextInput({ placeholder: '请输入保质期（可选）', text: this.formData.shelfLife?.toString() || '' })
+                    .fontSize(AppFontSize.MD)
+                    .fontColor(AppColors.TEXT_PRIMARY)
+                    .backgroundColor(AppColors.BG_TERTIARY)
+                    .borderRadius(AppRadius.MD)
+                    .padding({ left: AppSpacing.MD, right: AppSpacing.MD, top: AppSpacing.SM, bottom: AppSpacing.SM })
+                    .height(40)
+                    .type(InputType.Number)
+                    .onChange((value: string) => {
+                      const num = parseFloat(value);
+                      this.formData.shelfLife = isNaN(num) ? 0 : num;
+                    });
+                }
+                .layoutWeight(1)
+                .margin({ right: AppSpacing.SM });
+
+                // 保质期单位选择
+                Column() {
+                  Text('保质期单位')
+                    .fontSize(AppFontSize.MD)
+                    .fontWeight(AppFontWeight.MEDIUM)
+                    .fontColor(AppColors.TEXT_PRIMARY)
+                    .alignSelf(ItemAlign.Start)
+                    .margin({ bottom: AppSpacing.SM });
+
+                  Select(this.createShelfLifeUnitOptions())
+                    .selected(0)
+                    .font({ size: AppFontSize.MD })
+                    .onSelect((index: number, value: string) => {
+                      if (index === 0) {
+                        // 保持当前值
+                      } else {
+                        this.formData.shelfLifeUnit = SHELF_LIFE_UNITS[index - 1].value;
+                      }
+                    });
+                }
+                .layoutWeight(1);
+              }
+              .width('100%')
+              .margin({ bottom: AppSpacing.MD });
 
               // 备注
               this.FormSection('备注');
@@ -786,7 +852,7 @@ struct AddItem {
         }
         .width('48%')
         .padding(AppSpacing.MD)
-        .backgroundColor(this.physicalInputMode === 'camera' ? AppColors.SUCCESS_BG : AppColors.BG_SECONDARY)
+        .backgroundColor(this.getSelectionCardBackground(this.physicalInputMode === 'camera'))
         .borderRadius(AppRadius.LG)
         .border({ width: this.physicalInputMode === 'camera' ? 2 : 1, color: this.physicalInputMode === 'camera' ? AppColors.PRIMARY : AppColors.BORDER_BASE })
         .onClick(() => {
@@ -811,7 +877,7 @@ struct AddItem {
         }
         .width('48%')
         .padding(AppSpacing.MD)
-        .backgroundColor(this.physicalInputMode === 'gallery' ? AppColors.SUCCESS_BG : AppColors.BG_SECONDARY)
+        .backgroundColor(this.getSelectionCardBackground(this.physicalInputMode === 'gallery'))
         .borderRadius(AppRadius.LG)
         .border({ width: this.physicalInputMode === 'gallery' ? 2 : 1, color: this.physicalInputMode === 'gallery' ? AppColors.PRIMARY : AppColors.BORDER_BASE })
         .onClick(() => {
@@ -946,7 +1012,7 @@ struct AddItem {
         }
         .width('48%')
         .padding(AppSpacing.MD)
-        .backgroundColor(this.orderInputMode === 'screenshot' ? AppColors.SUCCESS_BG : AppColors.BG_SECONDARY)
+        .backgroundColor(this.getSelectionCardBackground(this.orderInputMode === 'screenshot'))
         .borderRadius(AppRadius.LG)
         .border({ width: this.orderInputMode === 'screenshot' ? 2 : 1, color: this.orderInputMode === 'screenshot' ? AppColors.PRIMARY : AppColors.BORDER_BASE })
         .onClick(() => {
@@ -957,40 +1023,40 @@ struct AddItem {
         Blank();
 
         Column() {
-          Image(AppIconConstants.IMPORT_ICON)
+          Image(AppIconConstants.ICON_CAMERA)
             .width(28)
             .height(28)
             .objectFit(ImageFit.Contain)
-            .fillColor(this.orderInputMode === 'import' ? AppColors.PRIMARY : AppColors.TEXT_SECONDARY)
+            .fillColor(this.orderInputMode === 'receipt' ? AppColors.PRIMARY : AppColors.TEXT_SECONDARY)
             .margin({ bottom: AppSpacing.SM });
 
-          Text('订单导入')
+          Text('拍摄小票')
             .fontSize(AppFontSize.MD)
             .fontWeight(AppFontWeight.MEDIUM)
-            .fontColor(this.orderInputMode === 'import' ? AppColors.PRIMARY : AppColors.TEXT_PRIMARY);
+            .fontColor(this.orderInputMode === 'receipt' ? AppColors.PRIMARY : AppColors.TEXT_PRIMARY);
 
-          Text('导入订单文件')
+          Text('拍照识别订单')
             .fontSize(AppFontSize.SM)
-            .fontColor(this.orderInputMode === 'import' ? AppColors.PRIMARY : AppColors.TEXT_SECONDARY)
+            .fontColor(this.orderInputMode === 'receipt' ? AppColors.PRIMARY : AppColors.TEXT_SECONDARY)
             .margin({ top: 2 });
         }
         .width('48%')
         .padding(AppSpacing.MD)
-        .backgroundColor(this.orderInputMode === 'import' ? AppColors.SUCCESS_BG : AppColors.BG_SECONDARY)
+        .backgroundColor(this.getSelectionCardBackground(this.orderInputMode === 'receipt'))
         .borderRadius(AppRadius.LG)
-        .border({ width: this.orderInputMode === 'import' ? 2 : 1, color: this.orderInputMode === 'import' ? AppColors.PRIMARY : AppColors.BORDER_BASE })
+        .border({ width: this.orderInputMode === 'receipt' ? 2 : 1, color: this.orderInputMode === 'receipt' ? AppColors.PRIMARY : AppColors.BORDER_BASE })
         .onClick(() => {
-          this.orderInputMode = 'import';
-          this.importOrderFile();
+          this.orderInputMode = 'receipt';
+          this.captureReceipt();
         });
       }
       .width('100%')
       .margin({ bottom: AppSpacing.LG });
 
-      // 订单截图预览区域
-      if (this.orderInputMode === 'screenshot' && this.orderScreenshot) {
+      // 订单图片预览区域
+      if ((this.orderInputMode === 'screenshot' || this.orderInputMode === 'receipt') && this.orderScreenshot) {
         Column() {
-          Text('订单截图预览')
+          Text(this.orderInputMode === 'receipt' ? '小票预览' : '截图预览')
             .fontSize(AppFontSize.LG)
             .fontWeight(AppFontWeight.SEMIBOLD)
             .fontColor(AppColors.TEXT_PRIMARY)
@@ -1005,7 +1071,7 @@ struct AddItem {
               .objectFit(ImageFit.Cover);
 
             Column() {
-              Text('订单解析结果')
+              Text('识别结果')
                 .fontSize(AppFontSize.MD)
                 .fontWeight(AppFontWeight.MEDIUM)
                 .fontColor(AppColors.TEXT_PRIMARY)
@@ -1018,7 +1084,7 @@ struct AddItem {
                     .height(16)
                     .color(AppColors.PRIMARY);
 
-                  Text('订单解析中...')
+                  Text('识别中...')
                     .fontSize(AppFontSize.SM)
                     .fontColor(AppColors.TEXT_SECONDARY)
                     .margin({ left: AppSpacing.SM });
@@ -1028,7 +1094,7 @@ struct AddItem {
                   .fontSize(AppFontSize.SM)
                   .fontColor(AppColors.ERROR);
               } else if (this.orderData) {
-                Text(`订单号：${this.orderData.orderNumber || '未识别'}`)
+                Text(`识别出 ${this.orderData.items?.length || 0} 个商品`)
                   .fontSize(AppFontSize.SM)
                   .fontColor(AppColors.TEXT_SECONDARY)
                   .margin({ bottom: 2 });
@@ -1042,7 +1108,7 @@ struct AddItem {
                   .fontSize(AppFontSize.SM)
                   .fontColor(AppColors.TEXT_SECONDARY);
               } else {
-                Text('等待解析...')
+                Text('等待识别...')
                   .fontSize(AppFontSize.SM)
                   .fontColor(AppColors.TEXT_SECONDARY);
               }
@@ -1051,14 +1117,18 @@ struct AddItem {
             .alignItems(HorizontalAlign.Start)
             .margin({ left: AppSpacing.MD });
 
-            Button('重传')
+            Button(this.orderInputMode === 'receipt' ? '重拍' : '重传')
               .fontSize(AppFontSize.SM)
               .backgroundColor(AppColors.BG_TERTIARY)
               .fontColor(AppColors.TEXT_PRIMARY)
               .borderRadius(AppRadius.SM)
               .padding({ left: AppSpacing.MD, right: AppSpacing.MD, top: AppSpacing.SM, bottom: AppSpacing.SM })
               .onClick(() => {
-                this.uploadOrderScreenshot();
+                if (this.orderInputMode === 'receipt') {
+                  this.captureReceipt();
+                } else {
+                  this.uploadOrderScreenshot();
+                }
               });
           }
           .width('100%')
@@ -1070,59 +1140,10 @@ struct AddItem {
         .margin({ bottom: AppSpacing.LG });
       }
 
-      // 订单导入信息显示
-      if (this.orderInputMode === 'import' && this.orderData) {
-        Column() {
-          Text('订单导入结果')
-            .fontSize(AppFontSize.LG)
-            .fontWeight(AppFontWeight.SEMIBOLD)
-            .fontColor(AppColors.TEXT_PRIMARY)
-            .width('100%')
-            .margin({ bottom: AppSpacing.MD });
-
-          Column() {
-            Text(`订单号：${this.orderData.orderNumber || '未知'}`)
-              .fontSize(AppFontSize.MD)
-              .fontColor(AppColors.TEXT_PRIMARY)
-              .margin({ bottom: AppSpacing.SM });
-
-            Text(`商品数量：${this.orderData.items?.length || 0} 件`)
-              .fontSize(AppFontSize.MD)
-              .fontColor(AppColors.TEXT_PRIMARY)
-              .margin({ bottom: AppSpacing.SM });
-
-            Text(`总金额：¥${this.orderData.totalPrice || '0.00'}`)
-              .fontSize(AppFontSize.MD)
-              .fontColor(AppColors.TEXT_PRIMARY)
-              .margin({ bottom: AppSpacing.SM });
-
-            Text(`下单日期：${this.orderData.orderDate || '未知'}`)
-              .fontSize(AppFontSize.MD)
-              .fontColor(AppColors.TEXT_PRIMARY);
-
-            Button('重新导入')
-              .fontSize(AppFontSize.SM)
-              .backgroundColor(AppColors.BG_TERTIARY)
-              .fontColor(AppColors.TEXT_PRIMARY)
-              .borderRadius(AppRadius.SM)
-              .margin({ top: AppSpacing.MD })
-              .onClick(() => {
-                this.importOrderFile();
-              });
-          }
-          .width('100%')
-          .padding(AppSpacing.LG)
-          .backgroundColor(AppColors.BG_SECONDARY)
-          .borderRadius(AppRadius.LG);
-        }
-        .width('100%')
-        .margin({ bottom: AppSpacing.LG });
-      }
-
-      // 解析的商品列表
+      // 识别的商品列表
       if (this.parsedOrderItems.length > 0) {
         Column() {
-          Text('解析的商品列表')
+          Text('识别的商品列表')
             .fontSize(AppFontSize.LG)
             .fontWeight(AppFontWeight.SEMIBOLD)
             .fontColor(AppColors.TEXT_PRIMARY)
@@ -1212,7 +1233,26 @@ struct AddItem {
     this.errorMessage = '';
 
     try {
-      await itemStore.addItem(this.formData);
+      // 清理空字符串字段，将空字符串转换为 undefined，符合后端 API 要求
+      const cleanedShelfLifeUnit: string | undefined = this.formData.shelfLifeUnit?.trim() !== ''
+        ? this.formData.shelfLifeUnit
+        : undefined;
+
+      const cleanedData: AddItemFormData = {
+        name: this.formData.name,
+        category: this.formData.category,
+        quantity: this.formData.quantity,
+        unit: this.formData.unit,
+        location: this.formData.location,
+        brand: this.formData.brand,
+        purchaseDate: this.formData.purchaseDate,
+        expiryDate: this.formData.expiryDate,
+        productionDate: this.formData.productionDate,
+        shelfLife: this.formData.shelfLife,
+        shelfLifeUnit: cleanedShelfLifeUnit,
+        notes: this.formData.notes
+      };
+      await itemStore.addItem(cleanedData);
       router.back();
     } catch (error) {
       console.error('保存物品失败:', error);
@@ -1238,6 +1278,24 @@ struct AddItem {
     for (let i = 0; i < ITEM_UNITS.length; i++) {
       const unit = ITEM_UNITS[i];
       if (unit.value !== this.formData.unit) {
+        options.push({ value: unit.label, selected: false });
+      }
+    }
+
+    return options;
+  }
+
+  private createShelfLifeUnitOptions(): SelectOption[] {
+    const options: SelectOption[] = [];
+
+    // 添加当前选项
+    const currentLabel = SHELF_LIFE_UNITS.find(u => u.value === this.formData.shelfLifeUnit)?.label || '请选择';
+    options.push({ value: currentLabel, selected: true });
+
+    // 添加其他选项
+    for (let i = 0; i < SHELF_LIFE_UNITS.length; i++) {
+      const unit = SHELF_LIFE_UNITS[i];
+      if (unit.value !== this.formData.shelfLifeUnit) {
         options.push({ value: unit.label, selected: false });
       }
     }
@@ -1345,52 +1403,20 @@ struct AddItem {
       if (response.data.items && response.data.items.length > 0) {
         const recognizedItem = response.data.items[0]; // 取置信度最高的结果
 
-        this.recognitionResult = {
-          name: recognizedItem.name,
-          brand: recognizedItem.brand,
-          category: recognizedItem.category
-        };
-
-        // 自动填充表单 - 基本信息
-        this.formData.name = this.recognitionResult.name;
-        this.formData.brand = this.recognitionResult.brand || '';
-        this.formData.category = this.recognitionResult.category || '';
-
-        // 如果有数量信息，也自动填充
-        if (recognizedItem.quantity) {
-          this.formData.quantity = recognizedItem.quantity;
-        }
-
-        // 如果有单位信息，也自动填充
-        if (recognizedItem.unit) {
-          this.formData.unit = recognizedItem.unit;
-        }
-
-        // 填充到期日期
-        if (recognizedItem.expiryDate) {
-          this.formData.expiryDate = recognizedItem.expiryDate;
-        }
-
-        // 填充生产日期/购买日期
-        if (recognizedItem.productionDate) {
-          this.formData.purchaseDate = recognizedItem.productionDate;
-        }
-
-        // 填充存放位置
-        if (recognizedItem.location) {
-          // 尝试匹配已有的位置选项
-          const matchedLocation = this.locationOptions.find(opt =>
-            opt.label === recognizedItem.location || opt.value === recognizedItem.location
-          );
-          if (matchedLocation) {
-            this.formData.location = matchedLocation.value;
-          }
-        }
-
-        // 标记为已识别，显示表单
-        this.hasRecognizedItem = true;
-
         console.log(`识别成功: ${recognizedItem.name} (置信度: ${recognizedItem.confidence})`);
+
+        // 跳转到识别结果确认页面
+        router.pushUrl({
+          url: 'pages/AIRecognitionConfirm',
+          params: {
+            aiItem: recognizedItem,
+            imageUri: imageToRecognize
+          }
+        }).catch((error: Error) => {
+          console.error('跳转到确认页面失败:', error);
+          // 如果跳转失败，回退到原来的表单填充方式
+          this.fillFormFromRecognition(recognizedItem);
+        });
       } else {
         throw new Error('未能识别出物品信息');
       }
@@ -1509,7 +1535,7 @@ struct AddItem {
       const photoSelectOptions = new picker.PhotoSelectOptions();
       photoSelectOptions.MIMEType = picker.PhotoViewMIMETypes.IMAGE_TYPE;
       photoSelectOptions.maxSelectNumber = 1;
-      
+
       // 启动图库选择订单截图
       photoPicker.select(photoSelectOptions).then((photoSelectResult) => {
         if (photoSelectResult.photoUris && photoSelectResult.photoUris.length > 0) {
@@ -1517,19 +1543,49 @@ struct AddItem {
           this.parseOrderScreenshot();
         }
       }).catch((error: BusinessError) => {
-        console.error('订单截图选择失败:', error);
-        this.showRecognitionError('截图选择失败，请重试');
+        console.error('照片选择失败:', error);
+        this.showRecognitionError('照片选择失败，请重试');
       });
-      
+
     } catch (error) {
-      console.error('订单截图上传失败:', error);
+      console.error('照片上传失败:', error);
       this.showRecognitionError('无法访问图库，请检查权限设置');
+    }
+  }
+
+  private async captureReceipt() {
+    try {
+      const cameraManager = camera.getCameraManager(this.context);
+      const cameras = cameraManager.getSupportedCameras();
+
+      if (cameras.length === 0) {
+        throw new Error('未找到可用的相机设备');
+      }
+
+      const photoPicker = new picker.PhotoViewPicker();
+      const photoSelectOptions = new picker.PhotoSelectOptions();
+      photoSelectOptions.MIMEType = picker.PhotoViewMIMETypes.IMAGE_TYPE;
+      photoSelectOptions.maxSelectNumber = 1;
+
+      // 启动系统拍照入口采集小票
+      photoPicker.select(photoSelectOptions).then((photoSelectResult) => {
+        if (photoSelectResult.photoUris && photoSelectResult.photoUris.length > 0) {
+          this.orderScreenshot = photoSelectResult.photoUris[0];
+          this.parseOrderScreenshot();
+        }
+      }).catch((error: BusinessError) => {
+        console.error('小票拍摄失败:', error);
+        this.showRecognitionError('小票拍摄失败，请重试');
+      });
+    } catch (error) {
+      console.error('小票拍摄启动失败:', error);
+      this.showRecognitionError('无法启动拍摄，请检查相机权限');
     }
   }
 
   private async parseOrderScreenshot() {
     if (!this.orderScreenshot) {
-      console.error('没有可解析的订单截图');
+      console.error('没有可识别的商品照片');
       return;
     }
 
@@ -1542,7 +1598,7 @@ struct AddItem {
       // 首先处理图片，确保图片可以读取
       const processedImage = await this.processImageForRecognition(this.orderScreenshot);
       if (!processedImage) {
-        throw new Error('订单截图处理失败');
+        throw new Error('照片处理失败');
       }
 
       // 检查用户是否已登录
@@ -1564,41 +1620,50 @@ struct AddItem {
         console.warn('AI服务状态检查失败，将尝试直接识别:', statusWarning);
       }
 
-      // 进行订单识别
-      const response = await enhancedAIRecognitionService.recognizeOrder(processedImage, token);
+      // 进行照片识别
+      // 注意：photo-recognize接口返回的是单个商品，不是订单
+      const response = await enhancedAIRecognitionService.recognizePhoto(processedImage, token);
 
-      if (response.data.items && response.data.items.length > 0) {
-        const orderItems: OrderItem[] = response.data.items.map(item => {
-          const orderItem: OrderItem = {
-            name: item.name,
-            brand: item.brand,
-            category: item.category,
-            quantity: item.quantity,
-            unit: item.unit,
-            price: item.price
-          };
-          return orderItem;
-        });
+      if (response.data && response.data.name) {
+        const recognizedItem = response.data;
+        console.log(`照片识别成功: ${recognizedItem.name} (置信度: ${recognizedItem.confidence})`);
 
-        this.parsedOrderItems = orderItems;
-
-        // 更新订单数据
-        this.orderData = {
-          orderNumber: this.orderData?.orderNumber,
-          totalPrice: this.calculateTotalPrice(orderItems),
-          orderDate: new Date().toISOString().split('T')[0],
-          items: orderItems
+        // 将SingleItemRecognitionResponse转换为AIItem格式
+        const aiItem: AIItem = {
+          name: recognizedItem.name,
+          category: recognizedItem.category,
+          subCategory: recognizedItem.subCategory,
+          brand: recognizedItem.brand,
+          suggestedPrice: recognizedItem.suggestedPrice ?? undefined,
+          quantity: recognizedItem.quantity,
+          unit: recognizedItem.unit,
+          purchaseDate: recognizedItem.purchaseDate ?? undefined,
+          shelfLife: recognizedItem.shelfLife,
+          shelfLifeUnit: recognizedItem.shelfLifeUnit,
+          expiryDate: recognizedItem.expiryDate ?? undefined,
+          location: recognizedItem.location,
+          consumptionRate: recognizedItem.consumptionRate,
+          confidence: recognizedItem.confidence,
+          price: recognizedItem.suggestedPrice ?? undefined
         };
 
-        // 标记为已识别，显示表单
-        this.hasRecognizedItem = true;
-
-        console.log(`订单解析成功，共识别出 ${orderItems.length} 个商品`);
+        // 跳转到识别结果确认页面
+        router.pushUrl({
+          url: 'pages/AIRecognitionConfirm',
+          params: {
+            aiItem: aiItem,
+            imageUri: this.orderScreenshot
+          }
+        }).catch((error: Error) => {
+          console.error('跳转到确认页面失败:', error);
+          // 如果跳转失败，回退到原来的表单填充方式
+          this.fillFormFromRecognition(aiItem);
+        });
       } else {
-        throw new Error('未能识别出订单信息');
+        throw new Error('未能识别出商品信息');
       }
     } catch (error) {
-      console.error('订单解析失败:', error);
+      console.error('照片识别失败:', error);
       const err = error as Error;
       const message = err?.message || String(err);
       this.showRecognitionError(statusWarning ? `${statusWarning}；${message}` : message);
@@ -1616,47 +1681,6 @@ struct AddItem {
     }, 0);
   }
 
-  private importOrderFile() {
-    // 模拟导入订单文件
-    setTimeout(() => {
-      this.orderData = {
-        orderNumber: 'TB2024010001',
-        totalPrice: 299.00,
-        orderDate: new Date().toISOString().split('T')[0],
-        items: [
-          {
-            name: '有机蔬菜组合',
-            brand: '农家乐',
-            category: 'food',
-            quantity: 5,
-            unit: '斤',
-            price: 45.00
-          },
-          {
-            name: '新鲜水果',
-            brand: '果园直供',
-            category: 'food',
-            quantity: 10,
-            unit: '斤',
-            price: 68.00
-          },
-          {
-            name: '土鸡蛋',
-            brand: '散养土鸡',
-            category: 'food',
-            quantity: 30,
-            unit: '个',
-            price: 39.00
-          }
-        ]
-      };
-      this.parsedOrderItems = this.orderData.items || [];
-      
-      // 标记为已识别，显示表单
-      this.hasRecognizedItem = true;
-    }, 1000);
-  }
-
   private fillFormFromOrderItem(item: OrderItem) {
     // 从订单项填充表单
     this.formData.name = item.name;
@@ -1671,5 +1695,102 @@ struct AddItem {
     // 切换到实物识别模式，便于用户补充其他信息
     this.addMode = 'physical';
     this.physicalInputMode = 'camera';
+  }
+
+  /**
+   * 从AI识别结果填充表单（回退方法）
+   * 当跳转到确认页面失败时使用
+   */
+  private fillFormFromRecognition(recognizedItem: AIItem) {
+    this.recognitionResult = {
+      name: recognizedItem.name,
+      brand: recognizedItem.brand,
+      category: recognizedItem.category
+    };
+
+    // 自动填充表单 - 基本信息
+    this.formData.name = this.recognitionResult.name;
+    this.formData.brand = this.recognitionResult.brand || '';
+    this.formData.category = this.recognitionResult.category || '';
+
+    // 如果有数量信息，也自动填充
+    if (recognizedItem.quantity) {
+      this.formData.quantity = recognizedItem.quantity;
+    }
+
+    // 如果有单位信息，也自动填充
+    if (recognizedItem.unit) {
+      this.formData.unit = recognizedItem.unit;
+    }
+
+    // 填充到期日期
+    if (recognizedItem.expiryDate) {
+      this.formData.expiryDate = recognizedItem.expiryDate;
+    }
+
+    // 填充生产日期/购买日期
+    if (recognizedItem.productionDate) {
+      this.formData.purchaseDate = recognizedItem.productionDate;
+    }
+
+    // 填充保质期信息
+    if (recognizedItem.shelfLife) {
+      this.formData.shelfLife = recognizedItem.shelfLife;
+    }
+    if (recognizedItem.shelfLifeUnit) {
+      this.formData.shelfLifeUnit = recognizedItem.shelfLifeUnit;
+    }
+
+    // 填充存放位置
+    if (recognizedItem.location) {
+      // 尝试匹配已有的位置选项
+      const matchedLocation = this.locationOptions.find(opt =>
+        opt.label === recognizedItem.location || opt.value === recognizedItem.location
+      );
+      if (matchedLocation) {
+        this.formData.location = matchedLocation.value;
+      }
+    }
+
+    // 标记为已识别，显示表单
+    this.hasRecognizedItem = true;
+  }
+
+  /**
+   * 从订单识别结果填充表单（回退方法，已弃用）
+   * 当跳转到确认页面失败时使用
+   * @deprecated 当前photo-recognize接口返回单个商品，不再使用此方法
+   */
+  private fillFormFromOrderRecognition(orderData: OrderRecognitionData) {
+    if (!orderData.items || orderData.items.length === 0) {
+      return;
+    }
+
+    const orderItems: OrderItem[] = orderData.items.map(item => {
+      const orderItem: OrderItem = {
+        name: item.name,
+        brand: item.brand,
+        category: item.category,
+        quantity: item.quantity,
+        unit: item.unit,
+        price: item.price
+      };
+      return orderItem;
+    });
+
+    this.parsedOrderItems = orderItems;
+
+    // 更新订单数据
+    this.orderData = {
+      orderNumber: this.orderData?.orderNumber,
+      totalPrice: this.calculateTotalPrice(orderItems),
+      orderDate: new Date().toISOString().split('T')[0],
+      items: orderItems
+    };
+
+    // 标记为已识别，显示表单
+    this.hasRecognizedItem = true;
+
+    console.log(`识别成功，共 ${orderItems.length} 个商品`);
   }
 }

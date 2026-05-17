@@ -6,6 +6,7 @@ import { User } from '../models/ItemModel';
 import promptAction from '@ohos.prompt';
 import { AppColors, AppFontSize, AppFontWeight, AppSpacing, AppRadius, AppShadow } from '../common/AppDesignSystem';
 import { AppIconConstants, IconSize } from '../common/AppIconConstants';
+import { authAPI } from '../services/ApiService';
 
 interface EditProfileFormData {
   username: string;
@@ -310,25 +311,70 @@ struct EditProfile {
     this.loading = true;
 
     try {
-      await this.authStore.getCurrentUser();
-      this.currentUser = this.authStore.getUser();
+      // 首先尝试从本地存储获取用户信息
+      let localUser: User | null = this.authStore.getUser();
 
-      if (this.currentUser) {
-        this.formData = {
-          username: typeof this.currentUser.username === 'string' ? this.currentUser.username : '',
-          email: typeof this.currentUser.email === 'string' ? this.currentUser.email : '',
-          avatar: typeof this.currentUser.avatar === 'string' ? this.currentUser.avatar : ''
-        };
+      if (localUser) {
+        console.log('EditProfile: 从本地获取用户信息:', localUser);
+        this.currentUser = localUser;
+        this.updateFormData(localUser);
+      }
+
+      // 尝试从API获取最新用户信息
+      try {
+        await this.authStore.getCurrentUser();
+        const apiUser = this.authStore.getUser();
+
+        if (apiUser) {
+          console.log('EditProfile: 从API获取最新用户信息:', apiUser);
+          this.currentUser = apiUser;
+          this.updateFormData(apiUser);
+        }
+      } catch (apiError) {
+        console.warn('EditProfile: API获取用户信息失败，使用本地数据:', apiError);
+        // API失败时，如果已有本地数据则继续使用，否则提示错误
+        if (!localUser) {
+          throw new Error(typeof apiError === 'string' ? apiError : String(apiError));
+        }
       }
     } catch (error) {
-      console.error('加载用户数据失败:', error);
+      console.error('EditProfile: 加载用户数据完全失败:', error);
+
+      // 最后尝试从存储服务直接恢复
+      try {
+        if (this.storageService) {
+          const storedUser = await this.storageService.getObject<User>('user_info');
+          if (storedUser) {
+            console.log('EditProfile: 从存储服务恢复用户信息:', storedUser);
+            this.currentUser = storedUser;
+            this.updateFormData(storedUser);
+            promptAction.showToast({
+              message: '使用离线数据',
+              duration: 1500
+            });
+            return;
+          }
+        }
+      } catch (storageError) {
+        console.error('EditProfile: 从存储恢复失败:', storageError);
+      }
+
       promptAction.showToast({
         message: '加载用户数据失败',
         duration: 2000
       });
+      router.back();
     } finally {
       this.loading = false;
     }
+  }
+
+  private updateFormData(user: User): void {
+    this.formData = {
+      username: typeof user.username === 'string' ? user.username : '',
+      email: typeof user.email === 'string' ? user.email : '',
+      avatar: typeof user.avatar === 'string' ? user.avatar : ''
+    };
   }
 
   private async saveProfile() {
@@ -344,6 +390,14 @@ struct EditProfile {
       return;
     }
 
+    if (!this.authStore || !this.authStore.isAuthenticated()) {
+      promptAction.showToast({
+        message: '请先登录',
+        duration: 2000
+      });
+      return;
+    }
+
     this.saving = true;
 
     try {
@@ -354,25 +408,44 @@ struct EditProfile {
         avatar: this.formData.avatar
       };
 
-      // 调用API更新用户信息
-      // TODO: 需要在 ApiService 中添加更新用户信息的接口
-      // 目前先显示成功提示并返回
+      console.log('EditProfile: 保存用户资料:', JSON.stringify(updateData));
 
-      console.log('保存用户资料: ' + JSON.stringify(updateData));
+      // 获取token并调用API更新用户信息
+      const token = this.authStore.getToken();
+      if (!token) {
+        throw new Error('未找到认证令牌');
+      }
 
-      promptAction.showToast({
-        message: '资料保存成功',
-        duration: 2000
-      });
+      const response = await authAPI.updateUser(updateData, token);
 
-      // 返回上一页
-      setTimeout(() => {
-        router.back();
-      }, 500);
+      if (response.success) {
+        // 更新本地用户数据
+        if (this.authStore && response.data) {
+          const updatedUser = response.data as User;
+          this.authStore.updateUser(updatedUser);
+          // 同时更新本地存储
+          if (this.storageService) {
+            await this.storageService.putObject('user_info', updatedUser);
+          }
+        }
+
+        promptAction.showToast({
+          message: '资料保存成功',
+          duration: 2000
+        });
+
+        // 返回上一页
+        setTimeout(() => {
+          router.back();
+        }, 500);
+      } else {
+        throw new Error(response.message || '保存失败');
+      }
     } catch (error) {
-      console.error('保存用户资料失败:', error);
+      console.error('EditProfile: 保存用户资料失败:', error);
+      const errorMessage = error instanceof Error ? error.message : '保存失败';
       promptAction.showToast({
-        message: '保存失败，请重试',
+        message: errorMessage,
         duration: 2000
       });
     } finally {

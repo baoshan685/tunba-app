@@ -3,10 +3,28 @@
  * 统一管理AI识别相关的配置和接口
  */
 
+// 导入 ApiModels 中的类型，用于内部接口定义
+import {
+  AIItem,
+  AIOrderItem,
+  ConsumptionRate,
+  OrderRecognitionData,
+  OrderRecognitionResponse
+} from '../models/ApiModels';
+
+// 重新导出这些类型，供外部使用
+export {
+  AIItem,
+  AIOrderItem,
+  ConsumptionRate as AIConsumptionRate,
+  OrderRecognitionData,
+  OrderRecognitionResponse as AIOrderRecognitionResponse
+};
+
 // 端点配置接口
 interface EndpointsConfig {
   recognizeItem: string;
-  recognizeOrder: string;
+  recognizePhoto: string;      // 照片识别单个商品（photo-recognize）
   recognizeMultiOrder: string;
   recognizePhysical: string;
   status: string;
@@ -49,13 +67,13 @@ export interface AIRecognitionConfig {
 
 // 生产环境配置
 const PRODUCTION_CONFIG: AIRecognitionConfig = {
-  apiBaseUrl: 'https://www.bietun.cn/api/v1',
+  apiBaseUrl: 'https://www.bietun.cn/api',
   endpoints: {
-    recognizeItem: '/ai/recognize',        // 通用商品识别（多商品）
-    recognizeOrder: '/ai/photo-recognize',  // 订单识别（购物小票、订单截图）
-    recognizeMultiOrder: '/ai/multi-recognize', // 多商品订单识别
-    recognizePhysical: '/ai/physical-recognize', // 实物商品识别
-    status: '/ai/status'
+    recognizeItem: '/v1/ai/recognize',        // 通用商品识别（多商品）
+    recognizePhoto: '/ai/photo-recognize',    // 照片识别单个商品
+    recognizeMultiOrder: '/v1/ai/multi-recognize', // 多商品订单识别
+    recognizePhysical: '/v1/ai/physical-recognize', // 实物商品识别
+    status: '/v1/ai/status'
   },
   timeout: {
     connect: 10000,
@@ -75,13 +93,13 @@ const PRODUCTION_CONFIG: AIRecognitionConfig = {
 
 // 开发环境配置
 const DEVELOPMENT_CONFIG: AIRecognitionConfig = {
-  apiBaseUrl: 'https://www.bietun.cn/api/v1',
+  apiBaseUrl: 'https://www.bietun.cn/api',
   endpoints: {
-    recognizeItem: '/ai/recognize',        // 通用商品识别（多商品）
-    recognizeOrder: '/ai/photo-recognize',  // 订单识别（购物小票、订单截图）
-    recognizeMultiOrder: '/ai/multi-recognize', // 多商品订单识别
-    recognizePhysical: '/ai/physical-recognize', // 实物商品识别
-    status: '/ai/status'
+    recognizeItem: '/v1/ai/recognize',        // 通用商品识别（多商品）
+    recognizePhoto: '/ai/photo-recognize',    // 照片识别单个商品
+    recognizeMultiOrder: '/v1/ai/multi-recognize', // 多商品订单识别
+    recognizePhysical: '/v1/ai/physical-recognize', // 实物商品识别
+    status: '/v1/ai/status'
   },
   timeout: {
     connect: 10000,
@@ -116,8 +134,8 @@ export function getAIRecognitionUrl(endpoint: string): string {
   const config = getAIRecognitionConfig();
   if (endpoint === 'recognizeItem') {
     return `${config.apiBaseUrl}${config.endpoints.recognizeItem}`;
-  } else if (endpoint === 'recognizeOrder') {
-    return `${config.apiBaseUrl}${config.endpoints.recognizeOrder}`;
+  } else if (endpoint === 'recognizePhoto') {
+    return `${config.apiBaseUrl}${config.endpoints.recognizePhoto}`;
   } else if (endpoint === 'recognizeMultiOrder') {
     return `${config.apiBaseUrl}${config.endpoints.recognizeMultiOrder}`;
   } else if (endpoint === 'recognizePhysical') {
@@ -146,7 +164,7 @@ export function getAIRecognitionHeaders(token: string, isUpload: boolean = false
 }
 
 /**
- * AI识别数据接口
+ * AI识别数据接口（多商品）
  */
 interface AIRecognitionData {
   items: AIItem[];
@@ -155,7 +173,7 @@ interface AIRecognitionData {
 }
 
 /**
- * AI识别响应接口
+ * AI识别响应接口（多商品）
  */
 export interface AIRecognitionResponse {
   success: boolean;
@@ -164,23 +182,35 @@ export interface AIRecognitionResponse {
 }
 
 /**
- * AI订单识别数据接口
+ * 单商品识别数据接口
+ * 用于photo-recognize和physical-recognize接口
+ * 这些接口直接返回单个商品对象，而不是数组
  */
-interface AIOrderRecognitionData {
-  items: AIOrderItem[];
-  orderNumber?: string;
-  totalPrice?: number;
-  merchant?: string;
-  confidence?: number;
-  processingTime?: number;
+export interface SingleItemRecognitionData {
+  name: string;
+  category: string;
+  subCategory?: string;
+  icon?: string;
+  brand?: string;
+  suggestedPrice?: number | null;
+  quantity: number;
+  unit: string;
+  purchaseDate?: string | null;
+  shelfLife?: number;
+  shelfLifeUnit?: string;
+  expiryDate?: string | null;
+  location?: string;
+  consumptionRate?: ConsumptionRate;
+  confidence: number;
 }
 
 /**
- * AI订单识别响应接口
+ * 单商品识别响应接口
+ * 用于photo-recognize和physical-recognize接口
  */
-export interface AIOrderRecognitionResponse {
+export interface SingleItemRecognitionResponse {
   success: boolean;
-  data: AIOrderRecognitionData;
+  data: SingleItemRecognitionData;
   message?: string;
 }
 
@@ -219,58 +249,4 @@ export interface AIStatusResponse {
   success: boolean;
   data: AIStatusData;
   message?: string;
-}
-
-/**
- * AI物品接口
- * 对应 /api/v1/ai/physical-recognize 和 /ai/recognize 接口返回
- */
-export interface AIItem {
-  name: string;
-  brand?: string;
-  category?: string;
-  subCategory?: string;
-  quantity?: number;
-  unit?: string;
-  price?: number;
-  suggestedPrice?: number;
-  productionDate?: string;
-  shelfLife?: number;
-  shelfLifeUnit?: string;
-  expiryDate?: string;
-  location?: string;
-  consumptionRate?: AIConsumptionRate;
-  confidence: number;
-  description?: string;
-  attributes?: Record<string, Object>;
-}
-
-/**
- * 消耗速度接口
- */
-export interface AIConsumptionRate {
-  quantity: number;
-  unit: string;
-  period: string;
-}
-
-/**
- * AI订单物品接口
- * 对应 /api/v1/ai/photo-recognize 接口返回
- */
-export interface AIOrderItem {
-  name: string;
-  brand?: string;
-  category?: string;
-  quantity: number;
-  unit: string;
-  price?: number;
-  purchaseDate?: string;
-  productionDate?: string;
-  expiryDate?: string;
-  shelfLife?: number;
-  shelfLifeUnit?: string;
-  confidence: number;
-  description?: string;
-  attributes?: Record<string, Object>;
 }

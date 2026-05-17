@@ -103,9 +103,15 @@ export class StatisticsService {
       if (response.responseCode === 200) {
         const result = JSON.parse(response.result as string) as Record<string, Object>;
 
+        // 【调试】打印完整的原始响应数据
+        console.log('StatisticsService: ========== 原始API响应开始 ==========');
+        console.log('StatisticsService: 原始响应:', JSON.stringify(result));
+        console.log('StatisticsService: ========== 原始API响应结束 ==========');
+
         // 兼容多种响应格式，使用辅助函数提取数据
         const statsData = this.parseOverviewStats(result);
-        console.log('StatisticsService: 统计概览数据:', JSON.stringify(statsData));
+        console.log('StatisticsService: 解析后的统计概览数据:', JSON.stringify(statsData));
+        console.log('StatisticsService: normalItems字段值:', statsData.normalItems);
         return statsData;
       } else if (response.responseCode === 401) {
         throw new Error('认证失败，请重新登录');
@@ -220,6 +226,17 @@ export class StatisticsService {
       // 低库存通常不在概览接口里返回，使用本地统计补齐该字段
       if (statsResult.lowStockItems === 0 && localOverview.lowStockItems > 0) {
         statsResult.lowStockItems = localOverview.lowStockItems;
+      }
+
+      // 后端API可能不返回normalItems字段，使用本地计算值作为备用
+      if (statsResult.normalItems === 0 && localOverview.normalItems > 0) {
+        console.warn('StatisticsService: 后端未返回normalItems，使用本地计算值:', localOverview.normalItems);
+        statsResult.normalItems = localOverview.normalItems;
+      }
+
+      // 同样处理usedUpItems字段
+      if (statsResult.usedUpItems === 0 && localOverview.usedUpItems > 0) {
+        statsResult.usedUpItems = localOverview.usedUpItems;
       }
     }
 
@@ -582,34 +599,46 @@ export class StatisticsService {
     let usedUpItems = 0;
     const today = new Date();
 
+    console.log('StatisticsService: ========== 本地统计计算开始 ==========');
+    console.log('StatisticsService: 物品总数:', items.length);
+
     items.forEach(item => {
       const quantity = typeof item.quantity === 'string' ? parseInt(item.quantity) || 0 : item.quantity;
 
       if (quantity <= 0) {
         usedUpItems++;
+        console.log(`StatisticsService: 物品 "${item.name}" 数量为0，计入usedUpItems`);
       } else if (quantity <= LOW_STOCK_THRESHOLD) {
         lowStockItems++;
+        console.log(`StatisticsService: 物品 "${item.name}" 数量为${quantity}(≤${LOW_STOCK_THRESHOLD})，计入lowStockItems`);
       }
 
       if (item.expiryDate) {
         const expiryDate = new Date(item.expiryDate);
         const daysUntilExpiry = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 
+        console.log(`StatisticsService: 物品 "${item.name}" 过期日期: ${item.expiryDate}, 距离过期: ${daysUntilExpiry}天`);
+
         if (daysUntilExpiry < 0) {
           expiredItems++;
+          console.log(`StatisticsService: -> 计入expiredItems`);
           return;
         }
 
         if (daysUntilExpiry <= 7) {
           expiringItems++;
+          console.log(`StatisticsService: -> 计入expiringItems`);
           return;
         }
+      } else {
+        console.log(`StatisticsService: 物品 "${item.name}" 无过期日期`);
       }
 
       normalItems++;
+      console.log(`StatisticsService: 物品 "${item.name}" 计入normalItems`);
     });
 
-    return {
+    const result: OverviewStatsResponse = {
       totalItems: items.length,
       normalItems,
       expiringItems,
@@ -617,6 +646,12 @@ export class StatisticsService {
       lowStockItems,
       usedUpItems
     };
+
+    console.log('StatisticsService: ========== 本地统计计算完成 ==========');
+    console.log('StatisticsService: 统计结果:', JSON.stringify(result));
+    console.log('StatisticsService: ======================================');
+
+    return result;
   }
 
   /**

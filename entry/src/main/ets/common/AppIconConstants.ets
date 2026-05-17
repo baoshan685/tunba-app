@@ -126,6 +126,9 @@ export class AppIconConstants {
   static readonly DETAIL_DATE = $r('app.media.detail_date');
   static readonly DETAIL_PRICE = $r('app.media.detail_price');
   static readonly DETAIL_CONSUMPTION = $r('app.media.detail_consumption');
+  static readonly DETAIL_CONSUME_ACTION = $r('app.media.detail_consume_action');
+  static readonly DETAIL_EDIT_ACTION = $r('app.media.edit_action');
+  static readonly DETAIL_CONSUMPTION_SPEED = $r('app.media.consumption_speed');
 
   // ========== 密码图标 (pwd_ 前缀) ==========
   static readonly PASSWORD_SHOW = $r('app.media.pwd_show');
@@ -137,9 +140,12 @@ export class AppIconConstants {
   static readonly ICON_ADD_CIRCLE = $r('app.media.ic_add_circle');
   static readonly ICON_BACK = $r('app.media.ext_back');
   static readonly ICON_ARROW_RIGHT = $r('app.media.ext_back');
+  static readonly ICON_ARROW_DOWN = $r('app.media.dropdown_arrow');
   static readonly ICON_AVATAR = $r('app.media.ext_avatar');
   static readonly ICON_EMAIL = $r('app.media.ext_email');
-  static readonly ICON_PASSWORD = $r('app.media.ic_settings');
+  static readonly ICON_PASSWORD = $r('app.media.login_password');
+  static readonly ICON_CALENDAR = $r('app.media.detail_date');
+  static readonly ICON_CLOSE = $r('app.media.ic_clear');
 
   // ========== 其他常用图标（兼容性） ==========
   static readonly ICON_CAMERA = $r('app.media.qa_camera');

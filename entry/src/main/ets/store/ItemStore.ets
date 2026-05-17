@@ -1,4 +1,4 @@
-import { Item, ItemStatus, ItemFilter, UsageRecord } from '../models/ItemModel';
+import { Item, ItemStatus, ItemFilter, UsageRecord, AIRecognitionInfo } from '../models/ItemModel';
 import { itemsAPI, usageRecordAPI, UsageRecordCreateRequest } from '../services/ApiService';
 import { TimeConstants, ReminderDefaults } from '../utils/Constants';
 import { formatDate, getDaysRemaining } from '../utils/DateUtils';
@@ -181,18 +181,22 @@ export class ItemStore {
         quantity: Number(item.quantity) || 1,
         unit: String(item.unit || '个'),
         location: String(item.location || '未知位置'),
-        brand: String(item.brand || ''),
-        price: Number(item.price) || 0,
+        subLocation: item.subLocation ? String(item.subLocation) : undefined,
+        brand: item.brand ? String(item.brand) : undefined,
+        price: item.price ? Number(item.price) : undefined,
         purchaseDate: String(item.purchaseDate || new Date().toISOString()),
-        expiryDate: String(item.expiryDate || ''),
-        notes: String(item.notes || ''),
-        image: String(item.image || ''),
+        expiryDate: item.expiryDate ? String(item.expiryDate) : undefined,
+        productionDate: item.productionDate ? String(item.productionDate) : undefined,
+        shelfLife: item.shelfLife !== undefined ? (typeof item.shelfLife === 'string' ? parseFloat(item.shelfLife) : Number(item.shelfLife)) : undefined,
+        shelfLifeUnit: item.shelfLifeUnit ? String(item.shelfLifeUnit) : undefined,
+        notes: item.notes ? String(item.notes) : undefined,
+        image: item.image ? String(item.image) : undefined,
         images: Array.isArray(item.images) ? item.images as string[] : [],
         status: calculateItemStatus(item),
         createdAt: String(item.createdAt || new Date().toISOString()),
         updatedAt: String(item.updatedAt || new Date().toISOString()),
         userId: String(item.userId || ''),
-        barcode: String(item.barcode || ''),
+        barcode: item.barcode ? String(item.barcode) : undefined,
         tags: Array.isArray(item.tags) ? item.tags as string[] : [],
         consumptionRate: item.consumptionRate ? {
           unit: String((item.consumptionRate as Record<string, Object>).unit || '个'),
@@ -204,7 +208,7 @@ export class ItemStore {
           lastProcessedAt: String((item.autoConsumption as Record<string, Object>).lastProcessedAt || '')
         } : undefined,
         usageHistory: Array.isArray(item.usageHistory) ? item.usageHistory as UsageRecord[] : [],
-        aiRecognition: (item.aiRecognition as Record<string, Object>) || {},
+        aiRecognition: item.aiRecognition as AIRecognitionInfo || undefined,
         isRestocked: Boolean(item.isRestocked),
         isProcessed: Boolean(item.isProcessed)
       };
@@ -441,6 +445,54 @@ export class ItemStore {
     }
   }
 
+  // 清理物品数据，移除后端不支持的字段
+  private cleanItemDataForAPI(itemData: Object): Object {
+    const item = itemData as Record<string, Object>;
+    const cleaned: Record<string, Object> = {};
+
+    // 创建/更新物品时不应该发送的字段（后端会自动生成或只读）
+    const excludedFields = [
+      'id',           // ID在URL中
+      'createdAt',    // 后端自动生成
+      'updatedAt',    // 后端自动生成
+      'userId',       // 后端从token获取
+      'status',       // 后端自动计算
+      'usageHistory', // 后端管理
+      'isRestocked',  // 内部标志
+      'isProcessed'   // 内部标志
+    ];
+
+    const keys = Object.keys(item);
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
+
+      // 跳过排除的字段
+      if (excludedFields.includes(key)) {
+        continue;
+      }
+
+      // 跳过空字符串和undefined值
+      const value = item[key];
+      if (value === '' || value === undefined || value === null) {
+        continue;
+      }
+
+      if (key === 'aiRecognition') {
+        const aiRec = item[key] as Record<string, Object>;
+        if (aiRec) {
+          const aiRecCleaned: Record<string, Object> = {};
+          aiRecCleaned['confidence'] = aiRec.confidence;
+          aiRecCleaned['originalData'] = aiRec.originalData;
+          cleaned[key] = aiRecCleaned;
+        }
+      } else {
+        cleaned[key] = item[key];
+      }
+    }
+
+    return cleaned;
+  }
+
   // 添加物品
   async addItem(itemData: Object): Promise<void> {
     this.loading = true;
@@ -452,9 +504,10 @@ export class ItemStore {
         throw new Error('未授权：缺少认证令牌');
       }
 
-      console.log('发送物品数据到API:', JSON.stringify(itemData));
+      const cleanedData = this.cleanItemDataForAPI(itemData);
+      console.log('发送物品数据到API:', JSON.stringify(cleanedData));
 
-      const response = await itemsAPI.createItem(itemData, this.authToken || undefined);
+      const response = await itemsAPI.createItem(cleanedData, this.authToken || undefined);
       console.log('API响应:', response);
 
       if (!response.data) {
@@ -513,21 +566,72 @@ export class ItemStore {
 
       console.log('更新物品数据:', JSON.stringify(updates));
 
-      const response = await itemsAPI.updateItem(id, updates, this.authToken || undefined);
+      // 清理数据，移除后端不支持的字段
+      const cleanedData = this.cleanItemDataForAPI(updates);
+      console.log('清理后的更新数据:', JSON.stringify(cleanedData));
+      const existingItem = this.getItem(id);
+
+      const response = await itemsAPI.updateItem(id, cleanedData, this.authToken || undefined);
       console.log('更新API响应:', response);
 
       if (!response.data) {
         throw new Error('API返回数据为空');
       }
 
-      const updatedItem: Item = (response.data as Object) as Item;
+      let updatedItem: Item | null = this.validateAndCleanItem(response.data as Object);
 
-      // 计算状态
-      updatedItem.status = calculateItemStatus(itemToRecord(updatedItem));
+      // 部分后端会把实际物品对象包在 item 字段中
+      if (!updatedItem) {
+        const responseData = response.data as Record<string, Object>;
+        if (responseData.item) {
+          updatedItem = this.validateAndCleanItem(responseData.item);
+        }
+      }
 
-      const newItems: Item[] = this.items.map(item =>
-        item.id === id ? updatedItem : item
-      );
+      // 如果更新接口只返回成功标记，则主动再拉一次单个物品详情
+      if (!updatedItem) {
+        try {
+          const latestItemResponse = await itemsAPI.getItem(id, this.authToken || undefined);
+          if (latestItemResponse.data) {
+            updatedItem = this.validateAndCleanItem(latestItemResponse.data as Object);
+          }
+        } catch (refreshError) {
+          console.warn('ItemStore: 更新后重新获取物品详情失败，改用本地合并结果', refreshError);
+        }
+      }
+
+      // 最后兜底：基于原物品与本次更新内容合并，保证本地状态至少与用户提交一致
+      if (!updatedItem && existingItem) {
+        // 使用 JSON 方法深拷贝并合并对象
+        const existingCopy = JSON.parse(JSON.stringify(existingItem)) as Record<string, Object>;
+        const cleanedRecord = cleanedData as Record<string, Object>;
+
+        // 更新需要修改的字段
+        const keys = Object.keys(cleanedRecord);
+        for (let i = 0; i < keys.length; i++) {
+          const key = keys[i];
+          existingCopy[key] = cleanedRecord[key];
+        }
+
+        // 更新时间戳
+        existingCopy.updatedAt = new Date().toISOString();
+
+        updatedItem = this.validateAndCleanItem(existingCopy as Object);
+      }
+
+      if (!updatedItem) {
+        throw new Error('无法解析更新后的物品数据');
+      }
+
+      const newItems: Item[] = [];
+      for (let i = 0; i < this.items.length; i++) {
+        const item = this.items[i];
+        if (item && item.id === id && updatedItem) {
+          newItems.push(updatedItem);
+        } else if (item) {
+          newItems.push(item);
+        }
+      }
 
       this.items = newItems;
       this.filteredItems = filterItemsLogic(newItems, this.currentFilter);
@@ -658,10 +762,14 @@ export class ItemStore {
         quantity: item.quantity,
         unit: item.unit,
         location: item.location,
+        subLocation: item.subLocation,
         brand: item.brand,
         price: item.price,
         purchaseDate: item.purchaseDate,
         expiryDate: item.expiryDate,
+        productionDate: item.productionDate,
+        shelfLife: item.shelfLife,
+        shelfLifeUnit: item.shelfLifeUnit,
         notes: item.notes,
         image: item.image,
         images: item.images,
@@ -733,6 +841,9 @@ export class ItemStore {
           price: originalItem.price,
           purchaseDate: originalItem.purchaseDate,
           expiryDate: originalItem.expiryDate,
+          productionDate: originalItem.productionDate,
+          shelfLife: originalItem.shelfLife,
+          shelfLifeUnit: originalItem.shelfLifeUnit,
           notes: originalItem.notes,
           image: originalItem.image,
           images: originalItem.images,

@@ -25,6 +25,7 @@ struct Login {
   @State private loading: boolean = false;
   @State private errorMessage: string = '';
   @State private passwordVisible: boolean = false;
+  @State private agreedToTerms: boolean = false;
 
   private context: Context = getContext(this);
   private authStore: AuthStore | null = null;
@@ -54,12 +55,14 @@ struct Login {
       Scroll() {
         Column() {
           this.PasswordLoginForm();
+          this.TermsAgreementRow();
           this.ErrorMessageSection();
           this.LoginButton();
-          this.ActionLinks();
+          this.RegisterAndForgotLinks();
         }
         .width('100%')
-        .padding({ left: AppSpacing.LG, right: AppSpacing.LG });
+        .padding({ left: AppSpacing.LG, right: AppSpacing.LG })
+        .margin({ top: -72 });
       }
       .layoutWeight(1)
       .scrollBar(BarState.Off);
@@ -73,12 +76,11 @@ struct Login {
 
   @Builder HeaderSection() {
     Column() {
-      Image($r('app.media.tbl_home'))
+      Image($r('app.media.logo'))
         .width(64)
         .height(64)
         .objectFit(ImageFit.Contain)
-        .fillColor(AppColors.PRIMARY)
-        .margin({ bottom: AppSpacing.LG });
+        .margin({ bottom: AppSpacing.MD });
 
       Text('欢迎使用')
         .fontSize(AppFontSize.XXL)
@@ -86,24 +88,24 @@ struct Login {
         .fontColor(AppColors.TEXT_PRIMARY)
         .margin({ bottom: AppSpacing.XS });
 
-      Text('家庭物品管理系统')
+      Text('囤吧-物品管理系统')
         .fontSize(AppFontSize.MD)
         .fontColor(AppColors.TEXT_SECONDARY)
-        .margin({ bottom: AppSpacing.XL });
+        .margin({ bottom: AppSpacing.MD });
 
       Text('请登录您的账户继续')
         .fontSize(AppFontSize.SM)
         .fontColor(AppColors.TEXT_TERTIARY);
     }
     .width('100%')
-    .padding({ top: 60, bottom: AppSpacing.XXL })
+    .padding({ top: AppSpacing.MD, bottom: AppSpacing.XS })
     .backgroundColor(AppColors.BG_PRIMARY);
   }
 
   @Builder PasswordLoginForm() {
     Column() {
       this.InputCard(
-        '邮箱',
+        '',
         this.email,
         '请输入邮箱地址',
         AppIconConstants.ICON_EMAIL,
@@ -118,7 +120,7 @@ struct Login {
       );
 
       this.PasswordInputCard(
-        '密码',
+        '',
         this.password,
         '请输入密码',
         true,
@@ -129,31 +131,9 @@ struct Login {
           }, 0);
         }
       );
-
-      Row() {
-        Text('立即注册')
-          .fontSize(AppFontSize.SM)
-          .fontWeight(AppFontWeight.MEDIUM)
-          .fontColor(AppColors.PRIMARY)
-          .onClick(() => {
-            this.navigateToRegister();
-          });
-
-        Blank();
-
-        Text('忘记密码')
-          .fontSize(AppFontSize.SM)
-          .fontWeight(AppFontWeight.MEDIUM)
-          .fontColor(AppColors.PRIMARY)
-          .onClick(() => {
-            this.navigateToForgotPassword();
-          });
-      }
-      .width('100%')
-      .margin({ top: AppSpacing.MD });
     }
     .width('100%')
-    .margin({ top: AppSpacing.MD, bottom: AppSpacing.MD });
+    .margin({ top: 0, bottom: AppSpacing.MD });
   }
 
   @Builder InputCard(
@@ -168,13 +148,15 @@ struct Login {
     onIconClick?: () => void
   ) {
     Column() {
-      Row() {
-        Text(label)
-          .fontSize(AppFontSize.SM)
-          .fontColor(AppColors.TEXT_SECONDARY)
-          .margin({ bottom: AppSpacing.XS });
+      if (label) {
+        Row() {
+          Text(label)
+            .fontSize(AppFontSize.SM)
+            .fontColor(AppColors.TEXT_SECONDARY)
+            .margin({ bottom: AppSpacing.XS });
+        }
+        .width('100%');
       }
-      .width('100%');
 
       Row() {
         Image(icon)
@@ -192,7 +174,7 @@ struct Login {
           .borderRadius(0)
           .padding(0)
           .border({ width: 0 })
-          .height(44)
+          .height(36)
           .layoutWeight(1)
           .type(inputType)
           .onChange(onChange);
@@ -211,7 +193,7 @@ struct Login {
       .alignItems(VerticalAlign.Center);
     }
     .width('100%')
-    .padding(AppSpacing.MD)
+    .padding({ left: AppSpacing.MD, right: AppSpacing.MD, top: AppSpacing.SM, bottom: AppSpacing.SM })
     .backgroundColor(AppColors.BG_PRIMARY)
     .borderRadius(AppRadius.LG)
     .margin({ bottom: isLast ? 0 : AppSpacing.MD });
@@ -225,16 +207,25 @@ struct Login {
     onChange: (value: string) => void
   ) {
     Column() {
-      Row() {
-        Text(label)
-          .fontSize(AppFontSize.SM)
-          .fontColor(AppColors.TEXT_SECONDARY)
-          .margin({ bottom: AppSpacing.XS });
+      if (label) {
+        Row() {
+          Text(label)
+            .fontSize(AppFontSize.SM)
+            .fontColor(AppColors.TEXT_SECONDARY)
+            .margin({ bottom: AppSpacing.XS });
+        }
+        .width('100%');
       }
-      .width('100%');
 
       Row() {
+        Image(AppIconConstants.ICON_PASSWORD)
+          .width(24)
+          .height(24)
+          .objectFit(ImageFit.Contain)
+          .margin({ right: AppSpacing.MD });
+
         TextInput({ placeholder: placeholder, text: value })
+          .key('password-input')
           .fontSize(AppFontSize.MD)
           .fontColor(AppColors.TEXT_PRIMARY)
           .placeholderColor(AppColors.TEXT_TERTIARY)
@@ -242,11 +233,13 @@ struct Login {
           .borderRadius(0)
           .padding(0)
           .border({ width: 0 })
-          .height(44)
+          .height(36)
           .layoutWeight(1)
           .type(this.passwordVisible ? InputType.Normal : InputType.Password)
           .showPasswordIcon(false)
-          .onChange(onChange);
+          .onChange((value: string) => {
+            onChange(value);
+          });
 
         if (this.passwordVisible) {
           Image(AppIconConstants.PASSWORD_SHOW)
@@ -274,10 +267,53 @@ struct Login {
       .alignItems(VerticalAlign.Center);
     }
     .width('100%')
-    .padding(AppSpacing.MD)
+    .padding({ left: AppSpacing.MD, right: AppSpacing.MD, top: AppSpacing.SM, bottom: AppSpacing.SM })
     .backgroundColor(AppColors.BG_PRIMARY)
     .borderRadius(AppRadius.LG)
     .margin({ bottom: isLast ? 0 : AppSpacing.MD });
+  }
+
+  @Builder TermsAgreementRow() {
+    Row() {
+      Checkbox()
+        .select(this.agreedToTerms)
+        .selectedColor(AppColors.PRIMARY)
+        .onChange((v: boolean) => {
+          this.agreedToTerms = v;
+          setTimeout(() => {
+            this.errorMessage = '';
+          }, 0);
+        });
+
+      Text('我已阅读并同意')
+        .fontSize(AppFontSize.SM)
+        .fontColor(AppColors.TEXT_SECONDARY)
+        .margin({ left: AppSpacing.SM });
+
+      Text('《服务条款》')
+        .fontSize(AppFontSize.SM)
+        .fontColor(AppColors.PRIMARY)
+        .fontWeight(AppFontWeight.MEDIUM)
+        .onClick(() => {
+          router.pushUrl({ url: 'pages/TermsPage', params: { title: '服务条款' } });
+        });
+
+      Text('和')
+        .fontSize(AppFontSize.SM)
+        .fontColor(AppColors.TEXT_SECONDARY)
+        .margin({ left: 4, right: 4 });
+
+      Text('《隐私政策》')
+        .fontSize(AppFontSize.SM)
+        .fontColor(AppColors.PRIMARY)
+        .fontWeight(AppFontWeight.MEDIUM)
+        .onClick(() => {
+          router.pushUrl({ url: 'pages/PrivacyPage', params: { title: '隐私政策' } });
+        });
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Center)
+    .margin({ top: AppSpacing.SM, bottom: AppSpacing.MD });
   }
 
   @Builder ErrorMessageSection() {
@@ -324,11 +360,35 @@ struct Login {
       .borderRadius(AppRadius.MD)
       .width('100%')
       .height(48)
-      .enabled(!this.loading && this.validateForm())
-      .opacity((!this.loading && this.validateForm()) ? 1 : 0.6)
+      .enabled(this.canSubmit())
+      .opacity(this.canSubmit() ? 1 : 0.6)
       .onClick(() => {
         this.handleLogin();
       });
+  }
+
+  @Builder RegisterAndForgotLinks() {
+    Row() {
+      Text('立即注册')
+        .fontSize(AppFontSize.SM)
+        .fontWeight(AppFontWeight.MEDIUM)
+        .fontColor(AppColors.PRIMARY)
+        .onClick(() => {
+          this.navigateToRegister();
+        });
+
+      Blank();
+
+      Text('忘记密码')
+        .fontSize(AppFontSize.SM)
+        .fontWeight(AppFontWeight.MEDIUM)
+        .fontColor(AppColors.PRIMARY)
+        .onClick(() => {
+          this.navigateToForgotPassword();
+        });
+    }
+    .width('100%')
+    .margin({ top: AppSpacing.MD });
   }
 
   @Builder ActionLinks() {
@@ -396,9 +456,18 @@ struct Login {
     return true;
   }
 
+  private canSubmit(): boolean {
+    return !this.loading && this.validateForm() && this.agreedToTerms;
+  }
+
   private async handleLogin() {
     if (!this.validateForm()) {
       this.errorMessage = '请填写完整的登录信息';
+      return;
+    }
+
+    if (!this.agreedToTerms) {
+      this.errorMessage = '请先阅读并同意服务条款和隐私政策';
       return;
     }
 

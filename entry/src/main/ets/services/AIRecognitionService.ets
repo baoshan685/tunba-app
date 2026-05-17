@@ -444,6 +444,7 @@ export class AIRecognitionService {
       shelfLifeUnit: item.shelfLifeUnit,
       expiryDate: item.expiryDate,
       location: item.location,
+      subLocation: item.subLocation,
       consumptionRate: this.normalizeConsumptionRate(item.consumptionRate),
       confidence: item.confidence || 0
     };

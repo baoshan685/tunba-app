@@ -15,6 +15,8 @@ interface Endpoints {
   AUTH_LOGOUT: string;
   AUTH_CAPTCHA: string;
   AUTH_REFRESH_TOKEN: string;
+  AUTH_FORGOT: string;
+  AUTH_RESET: string;
   USER_PROFILE: string;
   USER_UPDATE: string;
   ITEMS: string;
@@ -82,6 +84,8 @@ export class APIConfig {
     AUTH_LOGOUT: '/auth/logout',
     AUTH_CAPTCHA: '/auth/captcha',
     AUTH_REFRESH_TOKEN: '/auth/refresh',
+    AUTH_FORGOT: '/auth/forgot',
+    AUTH_RESET: '/auth/reset',
 
     // 用户管理API
     USER_PROFILE: '/auth/me',

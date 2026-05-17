@@ -91,15 +91,7 @@ struct PrivacyPage {
           this.Section('我们可能会适时修订本隐私政策。修订后的政策将在应用内公布，重大变更将通过弹窗或推送通知等方式告知您。');
           this.Section('如果您不同意修订后的政策，请停止使用本应用并注销您的账号。');
 
-          this.SectionTitle('9. 联系我们');
-          this.Section('如您对本隐私政策或个人信息保护有任何疑问、意见或建议，请通过以下方式联系我们：');
-          this.BulletPoint('应用内：设置-联系客服');
-          this.BulletPoint('邮箱：privacy@xueyue.tech');
-          this.BulletPoint('公司：北京雪岳科技有限公司');
-
-          this.Section('我们将在15个工作日内回复您的请求。');
-
-          Text('更新日期：2024年12月')
+          Text('更新日期：2026年5月')
             .fontSize(AppFontSize.XS)
             .fontColor(AppColors.TEXT_TERTIARY)
             .width('100%')

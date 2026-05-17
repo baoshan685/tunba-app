@@ -27,6 +27,7 @@ struct ItemDetail {
   @State usageQuantity: string = '1';
   @State usageNotes: string = '';
   @State isAddingRecord: boolean = false;
+  @State currentItemId: string = '';
   @State bottomSafeHeight: number = 80; // 默认80vp
 
   // 服务实例
@@ -40,6 +41,11 @@ struct ItemDetail {
     this.checkAuthentication();
     this.loadItem();
     this.initSystemUtils();
+  }
+
+  // 页面显示时刷新数据（确保从编辑页面返回后能看到最新数据）
+  onPageShow() {
+    this.refreshItemOnShow();
   }
 
   /**
@@ -155,55 +161,26 @@ struct ItemDetail {
         .layoutWeight(1)
         .margin({ left: AppSpacing.MD });
 
-      // 右侧：操作按钮
-      Row() {
-        // 消耗按钮
-        Button() {
-          Row() {
-            Image(AppIconConstants.DETAIL_CONSUMPTION)
-              .width(IconSize.SM)
-              .height(IconSize.SM)
-              .fillColor(AppColors.PRIMARY)
-              .margin({ right: 4 });
-
-            Text('消耗')
-              .fontSize(AppFontSize.SM)
-              .fontColor(AppColors.PRIMARY);
-          }
-        }
-        .backgroundColor(AppColors.PRIMARY + '15')
-        .borderRadius(AppRadius.FULL)
-        .padding({
-          left: AppSpacing.MD,
-          right: AppSpacing.MD,
-          top: AppSpacing.SM,
-          bottom: AppSpacing.SM
-        })
-        .onClick(() => {
-          // TODO: 实现消耗功能
-        });
-
-        // 编辑按钮
-        Button() {
-          Text('⋮')
-            .fontSize(20)
-            .fontColor(AppColors.TEXT_SECONDARY);
-        }
-        .width(36)
-        .height(36)
-        .backgroundColor(AppColors.BG_CARD)
-        .borderRadius(AppRadius.FULL)
-        .margin({ left: AppSpacing.SM })
-        .shadow(AppShadow.SM)
-        .onClick(() => {
-          router.pushUrl({
-            url: 'pages/EditItem',
-            params: { itemId: this.item!.id }
-          }).catch((error: Error) => {
-            console.error('导航到编辑页面失败:', error);
-          });
-        });
+      // 右侧：编辑按钮
+      Button() {
+        Image(AppIconConstants.DETAIL_EDIT_ACTION)
+          .width(IconSize.MD)
+          .height(IconSize.MD)
+          .fillColor(AppColors.TEXT_SECONDARY);
       }
+      .width(36)
+      .height(36)
+      .backgroundColor(AppColors.BG_CARD)
+      .borderRadius(AppRadius.FULL)
+      .shadow(AppShadow.SM)
+      .onClick(() => {
+        router.pushUrl({
+          url: 'pages/EditItem',
+          params: { itemId: this.item!.id }
+        }).catch((error: Error) => {
+          console.error('导航到编辑页面失败:', error);
+        });
+      });
     }
     .width('100%')
     .height(AppSpacing.HEADER_HEIGHT)
@@ -525,15 +502,15 @@ struct ItemDetail {
         .layoutWeight(1);
 
         Column() {
-          Text('备注')
+          Text('子位置')
             .fontSize(AppFontSize.SM)
             .fontColor(AppColors.TEXT_TERTIARY)
             .margin({ bottom: AppSpacing.XS });
 
-          Text(this.item!.notes || '无')
+          Text(this.item!.subLocation || '无')
             .fontSize(AppFontSize.LG)
             .fontWeight(AppFontWeight.MEDIUM)
-            .fontColor(this.item!.notes ? AppColors.TEXT_PRIMARY : AppColors.TEXT_TERTIARY);
+            .fontColor(this.item!.subLocation ? AppColors.TEXT_PRIMARY : AppColors.TEXT_TERTIARY);
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1);
@@ -603,7 +580,40 @@ struct ItemDetail {
       .width('100%')
       .margin({ bottom: AppSpacing.MD });
 
-      // 第二行：剩余天数（如果有到期日期）
+      // 第二行：生产日期和保质期
+      Row() {
+        Column() {
+          Text('生产日期')
+            .fontSize(AppFontSize.SM)
+            .fontColor(AppColors.TEXT_TERTIARY)
+            .margin({ bottom: AppSpacing.XS });
+
+          Text(this.formatDate(this.item!.productionDate) || '未设置')
+            .fontSize(AppFontSize.MD)
+            .fontWeight(AppFontWeight.MEDIUM)
+            .fontColor(AppColors.TEXT_PRIMARY);
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1);
+
+        Column() {
+          Text('保质期')
+            .fontSize(AppFontSize.SM)
+            .fontColor(AppColors.TEXT_TERTIARY)
+            .margin({ bottom: AppSpacing.XS });
+
+          Text(this.formatShelfLife())
+            .fontSize(AppFontSize.MD)
+            .fontWeight(AppFontWeight.MEDIUM)
+            .fontColor(AppColors.TEXT_PRIMARY);
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1);
+      }
+      .width('100%')
+      .margin({ bottom: AppSpacing.MD });
+
+      // 第三行：剩余天数（如果有到期日期）
       if (this.item!.expiryDate) {
         Row() {
           Text('⏰')
@@ -816,7 +826,7 @@ struct ItemDetail {
       // 使用记录按钮
       Button() {
         Row() {
-          Image(AppIconConstants.ICON_ADD)
+          Image(AppIconConstants.DETAIL_CONSUMPTION_SPEED)
             .width(IconSize.SM)
             .height(IconSize.SM)
             .fillColor(AppColors.BG_CARD)
@@ -1202,22 +1212,25 @@ struct ItemDetail {
     this.loading = true;
     try {
       const params = router.getParams();
-      if (params && (params as RouterParams).itemId) {
-        const paramsObj = params as RouterParams;
-        const itemId = paramsObj.itemId;
+      const routeItemId = params && (params as RouterParams).itemId ? (params as RouterParams).itemId : '';
+      const itemId = routeItemId || this.currentItemId;
+
+      if (itemId) {
+        this.currentItemId = itemId;
 
         console.log('加载物品详情，物品ID:', itemId);
 
         // 首先尝试从本地Store获取
         const item = itemStore.getItem(itemId);
         if (item) {
-          this.item = item;
+          this.item = JSON.parse(JSON.stringify(item)) as Item;
           console.log('从本地Store找到物品:', item.name);
         } else {
           // 如果本地没有，从服务器重新获取所有物品
           console.log('本地未找到物品，从服务器获取...');
           await itemStore.fetchItems();
-          this.item = itemStore.getItem(itemId) || null;
+          const fetchedItem = itemStore.getItem(itemId);
+          this.item = fetchedItem ? JSON.parse(JSON.stringify(fetchedItem)) as Item : null;
 
           if (this.item) {
             console.log('从服务器找到物品:', this.item.name);
@@ -1233,6 +1246,28 @@ struct ItemDetail {
     } finally {
       this.loading = false;
     }
+  }
+
+  private async refreshItemOnShow() {
+    const params = router.getParams();
+    const routeItemId = params && (params as RouterParams).itemId ? (params as RouterParams).itemId : '';
+    const itemId = routeItemId || this.currentItemId || (this.item && this.item.id ? this.item.id : '');
+
+    if (!itemId) {
+      return;
+    }
+
+    this.currentItemId = itemId;
+    const updatedItem = itemStore.getItem(itemId);
+
+    if (updatedItem) {
+      // 返回页面时重新创建对象引用，确保界面按最新数据重渲染
+      this.item = JSON.parse(JSON.stringify(updatedItem)) as Item;
+      console.log('ItemDetail: 页面显示时刷新物品数据:', updatedItem.name);
+      return;
+    }
+
+    await this.loadItem();
   }
 
   private async deleteItem() {
@@ -1439,6 +1474,27 @@ struct ItemDetail {
     } catch (e) {
       return dateStr;
     }
+  }
+
+  private formatShelfLife(): string {
+    if (!this.item!.shelfLife) {
+      return '未设置';
+    }
+
+    const shelfLife = parseFloat(this.item!.shelfLife.toString());
+    if (isNaN(shelfLife) || shelfLife === 0) {
+      return '未设置';
+    }
+
+    const unitMap: Record<string, string> = {
+      'day': '天',
+      'week': '周',
+      'month': '月',
+      'year': '年'
+    };
+
+    const unit = unitMap[this.item!.shelfLifeUnit || 'day'] || '天';
+    return `${shelfLife} ${unit}`;
   }
 
   // 获取分类中文标签
