@@ -415,7 +415,7 @@ struct ItemList {
   }
 
   private filterItems() {
-    let filtered = this.getBaseFilteredItems();
+    let filtered = this.getBaseFilteredItems(true);
 
     if (this.selectedCategory && !this.getAvailableCategories().includes(this.selectedCategory)) {
       this.selectedCategory = '';
@@ -437,18 +437,22 @@ struct ItemList {
     this.filteredItems = filtered;
   }
 
-  private getBaseFilteredItems(): Item[] {
+  private getBaseFilteredItems(enableLogs: boolean = false): Item[] {
     let filtered = [...this.items];
 
     if (this.filterType !== 'reminders') {
       return filtered;
     }
 
-    console.log('ItemList: 应用提醒过滤，物品总数:', filtered.length);
+    if (enableLogs) {
+      console.log('ItemList: 应用提醒过滤，物品总数:', filtered.length);
+    }
     const today = new Date();
     filtered = filtered.filter(item => {
       if (item.isProcessed === true || item.isRestocked === true) {
-        console.log(`ItemList: 跳过已处理/补货物品: ${item.name}`);
+        if (enableLogs) {
+          console.log(`ItemList: 跳过已处理/补货物品: ${item.name}`);
+        }
         return false;
       }
 
@@ -458,24 +462,34 @@ struct ItemList {
         const expiryDate = new Date(item.expiryDate);
         const daysUntilExpiry = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
         if (daysUntilExpiry < 0) {
-          console.log(`ItemList: 已过期物品: ${item.name}, 过期天数: ${Math.abs(daysUntilExpiry)}`);
+          if (enableLogs) {
+            console.log(`ItemList: 已过期物品: ${item.name}, 过期天数: ${Math.abs(daysUntilExpiry)}`);
+          }
           return true;
         }
         if (daysUntilExpiry <= 7) {
-          console.log(`ItemList: 即将过期物品: ${item.name}, 剩余天数: ${daysUntilExpiry}`);
+          if (enableLogs) {
+            console.log(`ItemList: 即将过期物品: ${item.name}, 剩余天数: ${daysUntilExpiry}`);
+          }
           return true;
         }
       }
 
       if (quantity > 0 && quantity <= LOW_STOCK_THRESHOLD) {
-        console.log(`ItemList: 库存不足物品: ${item.name}, 数量: ${quantity}`);
+        if (enableLogs) {
+          console.log(`ItemList: 库存不足物品: ${item.name}, 数量: ${quantity}`);
+        }
         return true;
       }
 
-      console.log(`ItemList: 正常物品被过滤: ${item.name}, 数量: ${quantity}`);
+      if (enableLogs) {
+        console.log(`ItemList: 正常物品被过滤: ${item.name}, 数量: ${quantity}`);
+      }
       return false;
     });
-    console.log('ItemList: 过滤后物品数:', filtered.length);
+    if (enableLogs) {
+      console.log('ItemList: 过滤后物品数:', filtered.length);
+    }
     return filtered;
   }
 
